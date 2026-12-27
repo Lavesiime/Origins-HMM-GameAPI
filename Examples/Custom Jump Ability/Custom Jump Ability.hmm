@@ -1,0 +1,33 @@
+Code "Custom Jump Ability" by "Lave sIime" does "Adds a basic custom jump ability that performs a double jump."
+//
+	using System.Runtime.InteropServices;
+	#import "Sonic3ku_Player"
+	#include "RSDKv5Helpers" noemit
+	
+	private static void Custom_DblJumpAbility(void* player)
+	{
+		var p = (Player*)player;
+		
+		// We've already used our ability in the air, you don't get to use it again!
+		if (p->jumpAbilityState != 1)
+			return;
+		
+		if (p->jumpPress)
+		{
+			// Reset our y velocity to send us upwards
+			p->velocity.y = -0x80000;
+			
+			// Play a sound effect..
+			Player.sVars->sfxPeelRelease.Play();
+			
+			// ..And set the ability flag
+			// Now that we've used our ability, we shouldn't be able to use it again until we land on the ground
+			p->jumpAbilityState = 0;
+		}
+	}
+//
+{
+	var player = Player.GetPlayer();
+	if (player != null)
+		player->stateAbility.Set(Custom_DblJumpAbility);
+}

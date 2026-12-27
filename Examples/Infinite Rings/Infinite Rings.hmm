@@ -1,0 +1,13 @@
+Code "Infinite Rings" by "Lave sIime" does "Gives Player 1 infinite Rings."
+//
+	#import "Sonic3ku_Player"
+//
+{
+	// Get player 1..
+	var player = Player.GetPlayer();
+	if (player != null)
+	{
+		// And just set their rings to the max limit
+		player->rings = 999;
+	}
+}

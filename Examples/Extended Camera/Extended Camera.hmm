@@ -1,0 +1,67 @@
+Code "Extended Camera" by "Lave sIime" does "Adds the extended camera from Sonic CD to Sonic 3 & Knuckles."
+//
+	#include "RSDKv5Helpers" noemit
+	#import "Sonic3ku_Player"
+	
+	// Original CD value is 0x60000, RSDKv3 is 0x5F5C2 (or ~5.9599, basically 6 anyways..)
+	// Let's lower the value a bit (mostly for demonstration purposes)
+	const int threshold = 0x48000;
+	
+	enum CameraDir
+	{
+		Center,
+		Right,
+		Left
+	}
+//
+{
+	var player = Player.GetPlayer();
+	if (player != null)
+	{
+		if (player->camera != null)
+		{
+			// By default, let's keep the camera in the center like usual
+			CameraDir direction = CameraDir.Center;
+			
+			bool flipX = player->direction.HasFlag(FlipFlags.X);
+			bool flipY = player->direction.HasFlag(FlipFlags.Y);
+			
+			// If we're charging up a move, go ahead and pan the camera in the direction we're facing
+			if (player->state == Player.State_Peelout || player->state == Player.State_Spindash)
+			{
+				direction = (flipX ^ flipY) ? CameraDir.Left : CameraDir.Right;
+			}
+			else
+			{
+				// Otherwise, just check the player's speed
+				if (player->groundVel > threshold)
+					direction = flipY ? CameraDir.Left : CameraDir.Right;
+				else if (player->groundVel < -threshold)
+					direction = flipY ? CameraDir.Right : CameraDir.Left;
+			}
+			
+			switch (direction)
+			{
+				case CameraDir.Center:
+					// Let's restore the camera back to the center, if it's off to either side
+					if (player->camera->lookPos.x < 0)
+						player->camera->lookPos.x += 2;
+					else if (player->camera->lookPos.x > 0)
+						player->camera->lookPos.x -= 2;
+					break;
+					
+				case CameraDir.Right:
+					// Let's push the camera right a lil
+					if (player->camera->lookPos.x < 64)
+						player->camera->lookPos.x += 2;
+					break;
+					
+				case CameraDir.Left:
+					// Let's push the camera left a lil
+					if (player->camera->lookPos.x > -64)
+						player->camera->lookPos.x -= 2;
+					break;
+			}
+		}
+	}
+}
