@@ -1,0 +1,77 @@
+Library "Sonic3ku_Music" by "Lave sIime"
+{
+	using System.Runtime.InteropServices;
+	#import "Sonic3ku_Game"
+	#include "Helpers" noemit
+	#include "RSDKv5Helpers" noemit
+	
+	FUNCTION_PTR(void, _fpStop, 0x1401D6F10)
+	FUNCTION_PTR(void, _fpResume, 0x1401D5C70)
+	FUNCTION_PTR(void, _fpPause, 0x1401D5080)
+	FUNCTION_PTR(void, _fpSwapTrack, 0x1401D6F30, byte trackID, string path, uint loopPoint, float ratio)
+	FUNCTION_PTR(void, _fpSetTrack, 0x1401D5D50, byte trackID, string path, uint loopPoint)
+	FUNCTION_PTR(void, _fpFadeToTrack, 0x1401D4EC0, byte trackID, float fadeSpeed)
+	FUNCTION_PTR(void, _fpPlayTrack, 0x1401D5590, byte trackID, byte stopCurrentTrack)
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0xD8)]
+	public unsafe struct Music
+	{
+		RSDK_ENTITY
+		
+		[FieldOffset(0x60)] public StateMachineCPP state;
+		[FieldOffset(0x70)] public RSDKv5.String trackFile;
+		[FieldOffset(0x80)] public RSDKv5.String soundTestTitle;
+		[FieldOffset(0x90)] public Track trackID; // 4 bytes, used as if it's an int
+		[FieldOffset(0x94)] public uint trackLoop;
+		[FieldOffset(0x98)] public bool32 playOnLoad;
+		
+		public static void Stop() => GET_FUNCTION_PTR(_fpStop)();
+		public static void Pause() => GET_FUNCTION_PTR(_fpPause)();
+		public static void Resume() => GET_FUNCTION_PTR(_fpResume)();
+		
+		// Okay so the function sig treats stopCurrentTrack as a byte and not a bool32, but.. i feel like it being a bool makes sense?
+		// It's a 0/1 value anyways, so..
+		public static void PlayTrack(Track trackID, bool stopCurrentTrack = true) => PlayTrack(trackID, (byte)(stopCurrentTrack ? 1 : 0));
+		public static void PlayTrack(Track trackID, byte stopCurrentTrack) => GET_FUNCTION_PTR(_fpPlayTrack)((byte)trackID, stopCurrentTrack);
+		
+		public enum Track : byte
+		{
+			Stage,
+			Invincible,
+			Sneakers,
+			Miniboss,
+			Knuckles,
+			Boss,
+			ActClear,
+			Drowning,
+			GameOver,
+			Super,
+			SoundTest,
+			ExtraLife,
+			
+			None = 0xFF
+		}
+		
+		public static Static* sVars => *(Static**)(0x143DB5848);
+		
+		[StructLayout(LayoutKind.Explicit, Size = 0x2A0)]
+		public struct Static
+		{
+			[FieldOffset(0x00)] public ushort classID;
+			[FieldOffset(0x02)] public Active active;
+			
+			// [FieldOffset(0x04)]
+			// 512 bytes of char trackNames[16][32] (not how to represent that here..?- i know about string pointers, but what about string literals)
+			
+			[FieldOffset(0x04)] public unsafe fixed byte _trackNames[16 * 32];
+			
+			[FieldOffset(0x204)] public unsafe fixed uint trackLoops[16];
+			
+			[FieldOffset(0x248)] public Channel channel;
+			
+			[FieldOffset(0x278)] public StateMachineCPP stateMusicSpeedUp;
+			[FieldOffset(0x288)] public StateMachineCPP stateMusicSlowDown;
+			[FieldOffset(0x298)] public bool32 speedUpActive;
+		}
+	}
+}

@@ -1,0 +1,53 @@
+Library "Sonic3ku_Camera" by "Lave sIime"
+{
+	using System.Runtime.InteropServices;
+	#import "Sonic3ku_Game"
+	#include "Helpers" noemit
+	#include "RSDKv5Helpers" noemit
+	
+	FUNCTION_PTR(long, _fpAdjustScreenXY, 0x1401C1820, long entity)
+	FUNCTION_PTR(long, _fpSetTargetEntity, 0x1401C2000, int screen, long target)
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x108)]
+	public unsafe struct Camera
+	{
+		RSDK_ENTITY
+		
+		[FieldOffset(0x60)] public StateMachineCPP state;
+		[FieldOffset(0x70)] public Entity* target;
+		[FieldOffset(0x78)] public int screenID;
+		
+		[FieldOffset(0xAC)] public Vector2 lookPos;
+		[FieldOffset(0xB4)] public Vector2 offset;
+		[FieldOffset(0xBC)] public bool32 disableYOffset;
+		[FieldOffset(0xC0)] public int centerY;
+		
+		public void AdjustScreenXY()
+		{
+			fixed (Camera* pThis = &this)
+				GET_FUNCTION_PTR(_fpAdjustScreenXY)((long)pThis);
+		}
+		
+		public static Camera* SetTargetEntity(int screenID, Entity target)
+		{
+			return (Camera*)GET_FUNCTION_PTR(_fpSetTargetEntity)(screenID, (long)(target.This()));
+		}
+		
+		public static Camera* SetTargetEntity(int screenID, long target)
+		{
+			return (Camera*)GET_FUNCTION_PTR(_fpSetTargetEntity)(screenID, target);
+		}
+		
+		public static void* State_Center = (void*)0x1401C2170;
+		
+		public static Static* sVars => *(Static**)(0x143DB53C0);
+		
+		[StructLayout(LayoutKind.Explicit, Size = 0x14)]
+		public struct Static
+		{
+			[FieldOffset(0x00)] public ushort classID;
+			[FieldOffset(0x02)] public Active active;
+			
+		}
+	}
+}

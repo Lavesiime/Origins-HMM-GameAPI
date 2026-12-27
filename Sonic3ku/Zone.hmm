@@ -1,0 +1,50 @@
+Library "Sonic3ku_Zone" by "Lave sIime"
+{
+	using System.Runtime.InteropServices;
+	#include "RSDKv5Helpers" noemit
+	#include "Helpers" noemit
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x90)]
+	public unsafe struct Zone
+	{
+		RSDK_ENTITY
+		
+		[FieldOffset(0x60)] public StateMachineCPP state;
+		[FieldOffset(0x70)] public StateMachineCPP stateDraw;
+		[FieldOffset(0x80)] public int screenID; // If 4 or above, stateDraw will draw for every screen; if less than 4, then it'll draw for that screen only (ie 0 means it only draws for screen 0)
+		[FieldOffset(0x84)] public int timer;
+		[FieldOffset(0x88)] public int fadeSpeed;
+		[FieldOffset(0x8C)] public int fadeColor;
+		
+		public static Static* sVars => *(Static**)(0x143DB5CE0);
+		
+		[StructLayout(LayoutKind.Explicit, Size = 0x20A8)]
+		public struct Static
+		{
+			[FieldOffset(0x00)] public ushort classID;
+			[FieldOffset(0x02)] public Active active;
+			[FieldOffset(0x04)] public int actID;
+			[FieldOffset(0x08)] public StateMachineCPP stageFinishCallback;
+			
+			[FieldOffset(0x148)] public int ringFrame;
+			[FieldOffset(0x14C)] public int timer;
+			
+			[FieldOffset(0x240)] public byte collisionLayers;
+			
+			[FieldOffset(0x242)] UNMANAGED_FIXED_ARRAY(SceneLayer, fgLayer, 4) // SceneLayer fgLayer[2] - { lowPriority, highPriority }
+			[FieldOffset(0x246)] public SceneLayer moveLayer;
+			[FieldOffset(0x248)] public SceneLayer platformLayer;
+			[FieldOffset(0x24A)] public SceneLayer scratchLayer;
+			[FieldOffset(0x24C)] public unsafe fixed int fgLayerMask[2]; // { lowPriority, highPriority }
+			[FieldOffset(0x254)] public int moveLayerMask;
+			[FieldOffset(0x258)] public int platformLayerMask;
+			[FieldOffset(0x25C)] public unsafe fixed byte fgDrawGroup[2];
+			[FieldOffset(0x25E)] public unsafe fixed byte objectDrawGroup[2];
+			[FieldOffset(0x260)] public unsafe fixed byte playerDrawGroup[2];
+			[FieldOffset(0x262)] public byte hudDrawGroup;
+			[FieldOffset(0x264)] public SoundFX sfxFail;
+			
+			// 0x894 - hyper list start?
+		}
+	}
+}

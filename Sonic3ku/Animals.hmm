@@ -1,0 +1,73 @@
+Library "Sonic3ku_Animals" by "Lave sIime"
+{
+	using System.Runtime.InteropServices;
+	#include "RSDKv5Helpers" noemit
+	#include "Helpers" noemit
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0xB0)]
+	public unsafe struct Animals
+	{
+		RSDK_ENTITY
+		
+		[FieldOffset(0x60)] public StateMachineCPP state;
+		[FieldOffset(0x70)] public int timer;
+		[FieldOffset(0x74)] public Species type;
+		[FieldOffset(0x78)] public Behaviour behaviour;
+		[FieldOffset(0x80)] public Animator animator;
+		[FieldOffset(0xA0)] public Hitbox hitbox;
+		[FieldOffset(0xA8)] public Vector2 startPos;
+		
+		public enum Behaviour : int
+		{
+			Free,
+			Fixed,
+			Follow,
+			Intro
+		}
+		
+		public enum Species : int
+		{
+			Flicky,
+			Ricky,
+			Pocky,
+			Pecky,
+			Picky,
+			Cucky,
+			Rocky,
+			Becky,
+			Locky,
+			Tocky,
+			Wocky,
+			Micky,
+			
+			Count,
+		}
+		
+		public static Static* sVars => *(Static**)(0x143DB5308);
+		
+		[StructLayout(LayoutKind.Explicit, Size = 0xD8)]
+		public struct Static
+		{
+			[FieldOffset(0x00)] public ushort classID;
+			[FieldOffset(0x02)] public Active active;
+			[FieldOffset(0x04)] public SpriteAnimation aniFrames;
+			[FieldOffset(0x08)] UNMANAGED_FIXED_ARRAY(Species, animalSpecies, 8) // Species animalSpecies[2], controls which species of Animals will appear in this zone
+			[FieldOffset(0x10)] public bool32 hasPlatform;
+			[FieldOffset(0x14)] public bool32 hasBridge;
+			
+			// For all of these, index is current species (so array size is sizeof(int) * Species.Count = 4 * 12 = 0x30)
+			
+			// Hitbox heights
+			[FieldOffset(0x18)] UNMANAGED_FIXED_ARRAY(int, heights, 0x30)
+			
+			// How fast the animal should fall (given that some are winged while others aren't)
+			[FieldOffset(0x48)] UNMANAGED_FIXED_ARRAY(int, fallSpeed, 0x30)
+			
+			// The yvel value at which the animal bounces off the ground at
+			[FieldOffset(0xA8)] UNMANAGED_FIXED_ARRAY(int, bounceVel, 0x30)
+			
+			// How fast the animal moves horizontally
+			[FieldOffset(0x78)] UNMANAGED_FIXED_ARRAY(int, speed, 0x30)
+		}
+	}
+}

@@ -1,0 +1,72 @@
+Library "Sonic3ku_Game" by "Lave sIime"
+{
+	using System.Runtime.InteropServices;
+	#include "Helpers" noemit
+	#include "RSDKv5Helpers" noemit
+	#lib "RSDK"
+	
+	// This file holds global variables, not sure if there's other global stuff we could also hold here?
+	
+	// For now, let's just chuck Path Tracer stuff into here as well
+	[StructLayout(LayoutKind.Explicit, Size = 112)]
+	public struct PathTracerData
+	{
+		[FieldOffset(0x11)] public CollisionMode collisionMode;
+		
+		[FieldOffset(0x28)] public int angle;
+	}
+	
+	// Placeholder stuff, *might* be wrong?
+	[StructLayout(LayoutKind.Explicit)]
+	public struct GlobalVariables
+	{
+		//[FieldOffset(0)]
+		//public GameMode gameMode;
+
+		[FieldOffset(4)]
+		public RSDK.S3KPlayer playerID;
+
+		// getters each player individually (access playerID as a byte)
+
+		[FieldOffset(0xC33B4)]
+		public int persistentTimer;
+
+		[FieldOffset(0x4C33F0)]
+		public RSDK.S3KSecret secrets;
+
+		[FieldOffset(0x4C3404)]
+		public int gameSpriteStyle; // TODO: make this an enum
+
+		[FieldOffset(0x4C34A0)]
+		public int playerSpriteStyle; // TODO: make this an enum
+
+		[FieldOffset(0x4C350C)]
+		private bool hasPlusDLC;
+
+		[FieldOffset(0x4C3510)]
+		public RSDK.PlayMode playMode;
+
+		[FieldOffset(0x4C3514)]
+		public int callbackParam0;
+
+		[FieldOffset(0x4C3518)]
+		public int callbackParam1;
+
+		[FieldOffset(0x4C351C)]
+		public int callbackParam2;
+
+		[FieldOffset(0x4C3520)]
+		public int callbackParam3;
+
+		[FieldOffset(0x4C3524)]
+		public bool32 hudEnable;
+
+		[FieldOffset(0x4C3528)]
+		public bool32 coinMode;
+		
+		[FieldOffset(0x4C3560)]
+		public bool32 ssFastClearFlag;
+		
+		public static GlobalVariables* Get() => (GlobalVariables*)(*globals);
+	}
+}

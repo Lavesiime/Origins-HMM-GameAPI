@@ -1,0 +1,142 @@
+Library "Sonic3ku_Player" by "Lave sIime"
+{
+	using System.Runtime.InteropServices;
+	#import "Sonic3ku_Game"
+	#import "Sonic3ku_Camera"
+	#include "Helpers" noemit
+	#include "RSDKv5Helpers" noemit
+	
+	// okay so how do we want to organise things.. this file is a mess
+	// unlike Frontiers, which has the liberty of spreading things across different files.. RSDK is a lot more centralised, so we don't have that liberty here
+	// (even in the original source code, their Player.cpp is prolly like 100x bigger than most other objects haha)
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x3C0)]
+	public unsafe struct Player
+	{
+		RSDK_ENTITY
+		
+		// 112 bytes of top secret Path Tracer goodness..
+		[FieldOffset(0x60)] public PathTracerData ptData;
+		
+		[FieldOffset(0xD0)] public int rings;
+		[FieldOffset(0xD4)] public int lives;
+		[FieldOffset(0xD8)] public int score;
+		[FieldOffset(0xDC)] public int ringExtraLife;
+		[FieldOffset(0xE0)] public int score1UP;
+		[FieldOffset(0xE4)] public bool32 hyperRing;
+		[FieldOffset(0xE8)] public Shield shield; // ig if/when we make map out Shield, we should move this enum there
+		[FieldOffset(0xE9)] public byte competitionItem; // TODO: make an enum for this
+		// padding
+		[FieldOffset(0xF0)] public StateMachineCPP state;
+		[FieldOffset(0x100)] public StateMachineCPP nextAirState;
+		[FieldOffset(0x110)] public StateMachineCPP nextGroundState;
+		[FieldOffset(0x120)] public StateMachineCPP stateGravity;
+		[FieldOffset(0x130)] public Camera* camera;
+		[FieldOffset(0x138)] public Animator animator;
+		[FieldOffset(0x160)] public Animator tailAnimator;
+		
+		[FieldOffset(0x1AC)] public int timer;
+		
+		[FieldOffset(0x1C4)] public int invincible;
+		
+		[FieldOffset(0x1F4)] public int superState;
+		
+		[FieldOffset(0x190)] public SpriteAnimation aniFrames;
+		[FieldOffset(0x192)] public SpriteAnimation tailFrames;
+		
+		[FieldOffset(0x1A8)] public int characterID;
+		
+		[FieldOffset(0x2A0)] public byte controllerID;
+		
+		[FieldOffset(0x2AC)] public bool32 down;
+		
+		[FieldOffset(0x290)] public StateMachineCPP stateInput;
+		
+		[FieldOffset(0x2B8)] public bool32 jumpPress;
+		[FieldOffset(0x2BC)] public bool32 jumpHold;
+		[FieldOffset(0x2C0)] public bool32 applyJumpCap;
+		[FieldOffset(0x2C4)] public int jumpAbilityState;
+		[FieldOffset(0x2C8)] public StateMachineCPP stateAbility;
+		[FieldOffset(0x2D8)] public StateMachineCPP statePeelout;
+		
+		public static void* Action_DblJumpSonic = (void*)0x1401DBDC0;
+		public static void* Action_DblJumpTails = (void*)0x1401DC370;
+		public static void* Action_DblJumpKnux = (void*)0x1401DBB80;
+		public static void* Action_DblJumpAmy = (void*)0x1401DB9D0;
+		
+		public static void* Action_Peelout = (void*)0x1401DDDB0;
+		public static void* State_Peelout = (void*)0x1401EB510;
+		
+		public static void* State_Air = (void*)0x1401E63A0;
+		
+		public static void* State_Ground = (void*)0x1401EA160;
+		
+		public static void* State_LookUp = (void*)0x1401EB2F0;
+		
+		public static void* State_Hurt = (void*)0x1401EAA20;
+		public static void* State_LedgePullup = (void*)0x1401EABA0;
+		
+		public static void* State_Fly = (void*)0x1401E80B0;
+		
+		public static void* State_RayFly = (void*)0x1401EB880;
+		public static void* State_Roll = (void*)0x1401EBA50;
+		public static void* State_Spindash = (void*)0x1401EBB40;
+		
+		public static void* Gravityfalse = (void*)0x1401E31A0;
+		public static void* Gravitynull = (void*)0x1401E31D0;
+		public static void* Gravitytrue = (void*)0x1401E31E0;
+		
+		public static void* Action_SuperDash = (void*)0x1401DE990;
+		
+		public static Player* GetPlayer(ushort index = 0)
+		{
+			if (sVars == null)
+				return null;
+			
+			// If sVars isn't null, then we know the RSDKTable must not be null either
+			// So, let's get the entity from the specified slot, see if it's a player, and return it if it is
+			var player = Entity.GetEntity<Player>(index);
+			return (player->classID == sVars->classID) ? player : null;
+		}
+		
+		public enum Shield : byte
+		{
+			None,
+			Blue,
+			Bubble,
+			Fire,
+			Lightning,
+		}
+		
+		public static Static* sVars => *(Static**)(0x143db5958);
+		
+		[StructLayout(LayoutKind.Explicit, Size = 0x12D0)]
+		public struct Static
+		{
+			[FieldOffset(0)] public ushort classID;
+			[FieldOffset(2)] public Active active;
+			
+			[StructLayout(LayoutKind.Explicit)]
+			public struct Physics
+			{
+				[FieldOffset(0x00)] public int topSpeed;
+				[FieldOffset(0x04)] public int acceleration;
+				[FieldOffset(0x08)] public int airAcceleration;
+				[FieldOffset(0x0C)] public int airDeceleration;
+				[FieldOffset(0x10)] public int skidSpeed;
+				[FieldOffset(0x14)] public int rollFriction;
+				[FieldOffset(0x18)] public int jumpStrength;
+				[FieldOffset(0x1C)] public int jumpCap;
+			}
+			
+			[FieldOffset(4)] UNMANAGED_FIXED_ARRAY(Physics, sonicPhysics, 256)
+			[FieldOffset(300)] UNMANAGED_FIXED_ARRAY(Physics, sonicCompPhysics, 96) // offset might be wrong, just sticking this in so the file isn't empty
+			
+			[FieldOffset(0x1170)] public int playerCount;
+			[FieldOffset(0x1174)] public int maxPlayerCount;
+			
+			[FieldOffset(0x1254)] public SoundFX sfxPeelCharge;
+			[FieldOffset(0x1256)] public SoundFX sfxPeelRelease;
+		}
+	}
+}

@@ -1,0 +1,62 @@
+Library "Sonic3ku_TitleCard" by "Lave sIime"
+{
+	using System.Runtime.InteropServices;
+	#include "Helpers" noemit
+	#include "RSDKv5Helpers" noemit
+	
+	// Okay so this extends to all objects as a whole, but..
+	// For standard stuff like basic events and sVars, we can totally pull from the Register List since we have that
+	// ..*however*, what if the user does something on boot? Then.. what happens?
+	// How are we even going to structure this? Build some object name->info dict in the RSDKv5 lib and pull from that every frame?
+	// Or.. do we fetch stuff once on frame 1, and use that? But again, what if the user tries to do something in a Patch?
+	// Sure, we *can* sigscan for every address, but.. when we literally have everything we need in front of us, that feels like a ton of work for no reason..
+	
+	FUNCTION_PTR(void, fpTitleCard_Draw, 0x1401FBC80, long entity)
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x150)]
+	public unsafe struct TitleCard
+	{
+		RSDK_ENTITY
+		
+		[FieldOffset(0x60)] public StateMachineCPP state;
+		[FieldOffset(0x70)] public RSDKv5.String strName;
+		[FieldOffset(0x78)] public int strWidth;
+		
+		[FieldOffset(0x84)] public byte actID;
+		
+		[FieldOffset(0x9C)] public Vector2 primaryWordPos;
+		
+		[FieldOffset(0xB0)] public Vector2 secondaryWordPos;
+		
+		[FieldOffset(0xC4)] public Vector2 actPos;
+		
+		[FieldOffset(0xD8)] public sbyte duration;
+		
+		[FieldOffset(0xE8)] public Animator gameNameAnimator;
+		
+		[FieldOffset(0x108)] public Animator actIDAnimator;
+		
+		[FieldOffset(0x148)] public bool32 noBanner;
+		
+		public void Draw()
+		{
+			fixed (TitleCard* pThis = &this)
+				GET_FUNCTION_PTR(fpTitleCard_Draw)((long)pThis);
+		}
+		
+		public static Static* sVars => *(Static**)(0x143DB5C88);
+		
+		[StructLayout(LayoutKind.Explicit, Size = 0x48)]
+		public struct Static
+		{
+			[FieldOffset(0x00)] public ushort classID;
+			[FieldOffset(0x02)] public Active active;
+			[FieldOffset(0x04)] public SpriteAnimation aniFrames;
+			[FieldOffset(0x08)] public RSDKv5.String strZone; // Always "ZONE"
+			[FieldOffset(0x18)] public RSDKv5.String strZoo;  // Always "ZOO" (unused)
+			
+			// are finishedCB and suppressCB here? that's what Mania has here
+			// we have 0x20 unused bytes, which coincidentally is the size of two StateMachineCPPs..
+		}
+	}
+}

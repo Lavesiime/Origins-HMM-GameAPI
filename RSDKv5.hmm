@@ -1,0 +1,2682 @@
+Library "RSDKv5" by "Lave sIime"
+{
+	#include "Helpers" noemit
+	
+	#lib "Helpers"
+	#lib "Memory"
+	
+	using System.Text;
+	using System.Reflection;
+	using System.Collections.Generic;
+	using System.Security.Cryptography;
+	using System.Runtime.InteropServices;
+	
+	[StructLayout(LayoutKind.Explicit, Size = 4)]
+	public struct FixedPoint
+	{
+		[FieldOffset(0)] public int val;
+		
+		[FieldOffset(0)] public ushort frac;
+		[FieldOffset(2)] public  short whole;
+		
+		// Constructors, should never be called manually since we have implicit casts instead
+		public FixedPoint() => val = 0;
+		public FixedPoint(int value) => val = value;
+		public FixedPoint(float value) => valueF = value;
+		public FixedPoint(short w, ushort f) => (whole, frac) = (w, f);
+		public FixedPoint(ushort w, ushort f) => (whole, frac) = ((short)w, f);
+		
+		// A representation of the fixed point's value in float form, so ie 1.0 is one pixel
+		public float valueF
+		{
+			// 65536.0 = 0x10000
+			get => val / 65536.0f;
+			set => val = (int)(value * 65536.0f);
+		}
+		
+		public static implicit operator int(FixedPoint src) => src.val;
+		public static implicit operator FixedPoint(int value) => new(value);
+		public static implicit operator FixedPoint(float value) => new(value);
+		
+		// And now.. operator overloads (and lots of 'em, in fact!)
+		
+		public static FixedPoint operator +(FixedPoint fp) => fp;
+		public static FixedPoint operator -(FixedPoint fp) => new(-fp.val);
+		
+		// let's treat ourselves as a plain int here, as opposed to just increasing whole by 1..
+		public static FixedPoint operator ++(FixedPoint fp) => new(fp.val + 1);
+		public static FixedPoint operator --(FixedPoint fp) => new(fp.val - 1);
+		
+		public static FixedPoint operator +(FixedPoint left, FixedPoint right) => new(left.val + right.val);
+		public static FixedPoint operator -(FixedPoint left, FixedPoint right) => new(left.val - right.val);
+		public static FixedPoint operator *(FixedPoint left, FixedPoint right) => new(left.val * right.val);
+		public static FixedPoint operator /(FixedPoint left, FixedPoint right) => new(left.val / right.val);
+		public static FixedPoint operator %(FixedPoint left, FixedPoint right) => new(left.val % right.val);
+		public static FixedPoint operator &(FixedPoint left, FixedPoint right) => new(left.val & right.val);
+		public static FixedPoint operator |(FixedPoint left, FixedPoint right) => new(left.val | right.val);
+		public static FixedPoint operator ^(FixedPoint left, FixedPoint right) => new(left.val ^ right.val);
+		
+		public static FixedPoint operator +(FixedPoint left, int right) => new(left.val + right);
+		public static FixedPoint operator -(FixedPoint left, int right) => new(left.val - right);
+		public static FixedPoint operator *(FixedPoint left, int right) => new(left.val * right);
+		public static FixedPoint operator /(FixedPoint left, int right) => new(left.val / right);
+		public static FixedPoint operator %(FixedPoint left, int right) => new(left.val % right);
+		public static FixedPoint operator &(FixedPoint left, int right) => new(left.val & right);
+		public static FixedPoint operator |(FixedPoint left, int right) => new(left.val | right);
+		public static FixedPoint operator ^(FixedPoint left, int right) => new(left.val ^ right);
+		
+		// Additionally, let's support floats for certain operations, so ie you can do position.x += 0.5f
+		public static FixedPoint operator +(FixedPoint left, float right) => new(left.valueF + right);
+		public static FixedPoint operator -(FixedPoint left, float right) => new(left.valueF - right);
+		public static FixedPoint operator *(FixedPoint left, float right) => new(left.valueF * right);
+		public static FixedPoint operator /(FixedPoint left, float right) => new(left.valueF / right);
+		public static FixedPoint operator %(FixedPoint left, float right) => new(left.valueF % right);
+		
+		public static bool operator ==(FixedPoint left, FixedPoint right) => left.val == right.val;
+		public static bool operator !=(FixedPoint left, FixedPoint right) => left.val != right.val;
+		
+		public static bool operator ==(FixedPoint left, int right) => left.val == right;
+		public static bool operator !=(FixedPoint left, int right) => left.val != right;
+		
+		public override bool Equals(object obj) => (obj is FixedPoint other) ? this == other : false;
+		public override int GetHashCode() => val.GetHashCode();
+		public override string ToString() => ((val < 0) ? $"-0x{-val:X}" : $"0x{val:X}");
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 4)]
+	public struct bool32
+	{
+		[FieldOffset(0)] public uint val;
+
+		public bool32(uint value) => val = value;
+		public bool32(bool value) => val = value ? 1u : 0u;
+		
+		private static bool32 _true = new(1);
+		public static bool32 True => _true;
+		
+		private static bool32 _false = new(0);
+		public static bool32 False => _false;
+		
+		public bool Equals(bool32 other) => val.Equals(other.val);
+
+		public override bool Equals(object obj) => (obj is bool32 other) ? Equals(other) : false;
+
+		public static implicit operator bool(bool32 src) => src.val != 0;
+		public static implicit operator int(bool32 src) => Convert.ToInt32(src.val);
+		public static implicit operator bool32(bool value) => new(value);
+		public static implicit operator bool32(uint value) => new(value);
+
+		public static bool operator ==(bool32 lhs, bool32 rhs) => lhs.Equals(rhs);
+		public static bool operator !=(bool32 lhs, bool32 rhs) => !lhs.Equals(rhs);
+
+		public override string ToString() => $"{val != 0}";
+		public override int GetHashCode() => val.GetHashCode();
+	}
+
+	[StructLayout(LayoutKind.Explicit, Size = 8)]
+	public struct Vector2
+	{
+		[FieldOffset(0)] public FixedPoint x;
+		[FieldOffset(4)] public FixedPoint y;
+
+		public Vector2() => x = y = 0;
+
+		// Do we wanna do constructors like this, or..
+		public Vector2(FixedPoint x, FixedPoint y)
+		{
+			this.x = x;
+			this.y = y;
+		}
+
+		public Vector2(int x, int y)
+		{
+			this.x = x;
+			this.y = y;
+		}
+
+		public Vector2(Vector2 other)
+		{
+			x = other.x;
+			y = other.y;
+		}
+
+		// Would "factory methods" or whatever like this be better?
+		public static Vector2 FromWhole(short x, short y)
+		{
+			return new Vector2(x << 16, y << 16);
+		}
+
+		public static Vector2 FromFixed(int x, int y)
+		{
+			return new Vector2(x, y);
+		}
+
+		public static Vector2 FromFloat(float x, float y)
+		{
+			return new Vector2(x, y);
+		}
+
+		public bool IsEmpty => (x == 0) && (y == 0);
+
+		private static Vector2 _empty = new Vector2();
+		public static Vector2 Empty => _empty;
+		
+		public bool32 CheckOnScreen(Vector2 range)  { fixed (Vector2* v = &this) { return RSDKTable->CheckPosOnScreen(v, &range); } }
+		public bool32 CheckOnScreen(Vector2* range) { fixed (Vector2* v = &this) { return RSDKTable->CheckPosOnScreen(v, range); } }
+
+		// Just the four basic operators, we don't need any more
+		public static Vector2 operator +(Vector2 left, Vector2 right) => new(left.x + right.x, left.y + right.y);
+		public static Vector2 operator -(Vector2 left, Vector2 right) => new(left.x - right.x, left.y - right.y);
+		public static Vector2 operator *(Vector2 left, Vector2 right) => new(left.x * right.x, left.y * right.y);
+		public static Vector2 operator /(Vector2 left, Vector2 right) => new(left.x / right.x, left.y / right.y);
+		
+		// And let's provide two scalar operations, as well
+		public static Vector2 operator *(Vector2 vec, int scalar) => new(vec.x * scalar, vec.y * scalar);
+		public static Vector2 operator /(Vector2 vec, int scalar) => new(vec.x / scalar, vec.y / scalar);
+		
+		public static bool operator ==(Vector2 left, Vector2 right) => (left.x == right.x) && (left.y == right.y);
+		public static bool operator !=(Vector2 left, Vector2 right) => (left.x != right.x) || (left.y != right.y);
+		
+		public override bool Equals(object obj) => (obj is Vector2 other) ? this == other : false;
+		public override int GetHashCode() => x.GetHashCode() ^ y.GetHashCode();
+		public override string ToString() => $"({x}, {y})";
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 4)]
+	public struct Color
+	{
+		[FieldOffset(0)] public byte g;
+		[FieldOffset(1)] public byte b;
+		[FieldOffset(2)] public byte r;
+		[FieldOffset(3)] public byte a;
+		
+		[FieldOffset(0)] public uint val;
+		
+		public Color(uint val) => this.val = val;
+		public Color(byte r, byte g, byte b, byte a = 0)
+		{
+			this.r = r;
+			this.g = g;
+			this.b = b;
+			this.a = a;
+		}
+		
+		public static implicit operator uint(Color src) => src.val;
+		public static implicit operator Color(uint value) => new(value);
+		
+		// - Okay so once again, do we wanna do normal constructors, or..
+		//    I feel like, in this case, factory methods would work better?
+		// - allow for implicit converstions between Colour<->(u)int (for parity with other decomps, where color is just an alias for uint)
+		
+		// example of factory methods:
+		public static Color FromRGB(byte r, byte g, byte b) => new(r, g, b);
+		public static Color FromRGBA(byte r, byte g, byte b, byte a) => new(r, g, b, a);
+	}
+	
+	// Used for both individual entities as well as Static classes
+	// - Static classes use the first four values, "Never" through "Paused", to control when their StaticUpdate should be run
+	// - Otherwise, the rest of the values are used for individual entities
+	public enum Active : byte
+	{
+		Never,  // never update
+		Always, // always update (even if paused/frozen)
+		Normal, // always update (unless paused/frozen)
+		Paused, // update *only* when paused/frozen
+		Bounds, // update if in x & y bounds
+		XBounds, // update only if in x bounds (y bounds dont matter)
+		YBounds, // update only if in y bounds (x bounds dont matter)
+		RBounds, // update based on radius boundaries (updateRange.x == radius)
+
+		// Not really even a real active value, but some objects set their active states to this so here it is I suppose
+		Disabled = 0xFF,
+	}
+	
+	public enum FlipFlags : byte
+	{
+		None,
+		X,
+		Y,
+		XY, // X | Y
+	}
+	
+	// Between this and the "CollisionMode" enum, I can't say I like how they're named, but..
+	// guess it's what we're stuck with..
+	// I feel something like "collision direction" would fit, but..
+	public enum TileCollisionMode : byte
+	{
+		None,
+		Down,
+		Up,
+	}
+	
+	public enum DrawFX : byte
+	{
+		None = 0,
+		Flip = 1,
+		Rotate = 2,
+		Scale = 4,
+	}
+	
+	public enum InkEffect : byte
+	{
+		None,
+		Blend,
+		Alpha,
+		Add,
+		Sub,
+		Tint,
+		Masked,
+		Unmasked,
+	}
+	
+	public enum Priority : byte
+	{
+		None = 0,
+		Locked = 0xFF,
+	}
+	
+	// Native C#-Safe StateMachine
+	public struct StateMachine
+	{
+		public Action state;
+		public int timer;
+		public Priority priority;
+		
+		public StateMachine() => Init();
+
+		public StateMachine(Action state, Priority priority = Priority.None)
+		{
+			Init();
+			Set(state, priority);
+		}
+		
+		public StateMachine(in StateMachine state)
+		{
+			Init();
+			Copy(state);
+		}
+
+		public void Init()
+		{
+			state = null;
+			timer = 0;
+			priority = Priority.None;
+		}
+
+		public bool Set(Action state, Priority priority = Priority.None)
+		{
+			if (priority < this.priority || this.priority == Priority.Locked)
+				return false;
+
+			this.state = state;
+			this.timer = 0;
+			this.priority = priority;
+			return true;
+		}
+
+		public bool SetAndRun(Action state, Priority priority = Priority.None)
+		{
+			bool applied = Set(state, priority);
+			if (applied)
+				Run();
+			return applied;
+		}
+
+		public bool QueueForTime(Action state, int duration, Priority priority = Priority.None)
+		{
+			if (priority < this.priority || this.priority == Priority.Locked)
+				return false;
+
+			this.state = state;
+			this.timer = duration;
+			this.priority = priority;
+
+			return true;
+		}
+
+		public bool Matches(Action other) { return state == other; }
+
+		public void Run()
+		{
+			if (timer != 0)
+				timer--;
+
+			if (state != null)
+				state();
+		}
+
+		public void Copy(in StateMachine other)
+		{
+			state = other.state;
+			timer = other.timer;
+			priority = other.priority;
+		}
+		
+		public static bool operator ==(StateMachine left, Action right) =>  left.Matches(right);
+		public static bool operator !=(StateMachine left, Action right) => !left.Matches(right);
+		
+		public override bool Equals(object obj) => (obj is StateMachine other) ? this == other.state : false;
+		public override int GetHashCode() => state.GetHashCode();
+	}
+
+	// C++ API (Sonic 3K) StateMachine
+	[StructLayout(LayoutKind.Explicit, Size = 16)]
+	public struct StateMachineCPP
+	{
+		[FieldOffset(0x00)] public void* state;
+		[FieldOffset(0x08)] public int timer;
+		// (three bytes of padding?)
+		[FieldOffset(0x0F)] public Priority priority;
+		
+		// TODO: Use signature scans instead of hardcoded addresses
+		// And.. maybe set up some hook system here too, to allow hooking into states
+		// ie StateMachineCPP.Hook(Player.State_Spindash, MyClass.SpindashHook, HookBehavior.Replace)
+		
+		/* 0x1400AD920 */
+		private static long _sigSetState = 0x1400AD920; // ScanSignature("idk", "xxx");
+		FUNCTION_PTR(bool32, fpSetState, _sigSetState, StateMachineCPP* state, void* func, Priority priority)
+		
+		public bool32 Set(void* state, Priority priority = Priority.None)
+		{
+			fixed (StateMachineCPP* t = &this)
+				return GET_FUNCTION_PTR(fpSetState)(t, state, priority);
+		}
+		
+		// Along with passing base game void* pointers into there, we can also pass our own custom C# states!
+		public bool32 Set(Managed.TTakesVoidPtr state, Priority priority = Priority.None) => Set((void*)Managed.GetFunctionPtr(state), priority);
+		
+		// Be careful, v5u-Origins overwrites this so instead of scanning for the function itself, let's get the sig of a place that calls it and use Memory.ReadCall
+		private static long _sigRunState = 0x1400AD8F0; // 8B 41 08 4C 8B C1 85 C0 sig
+		FUNCTION_PTR(bool32, fpRunState, _sigRunState, StateMachineCPP* state, void* entity)
+		
+		public void Run(ref Entity entity) { fixed (Entity* ent = &entity) Run(ent); }
+		public void Run(Entity* entity) => Run((void*)entity);
+		public void Run(void* entity)
+		{
+			fixed (StateMachineCPP* t = &this)
+				GET_FUNCTION_PTR(fpRunState)(t, entity);
+		}
+		
+		public bool Matches(void* other) => state == other;
+		public bool Matches(long other) => Matches((void*)other);
+		public bool Matches(Managed.TTakesVoidPtr other) => Matches((void*)Managed.GetFunctionPtr(other));
+		
+		public static bool operator ==(StateMachineCPP left, void* right) =>  left.Matches(right);
+		public static bool operator !=(StateMachineCPP left, void* right) => !left.Matches(right);
+		
+		public static bool operator ==(StateMachineCPP left, long right) =>  left.Matches((void*)right);
+		public static bool operator !=(StateMachineCPP left, long right) => !left.Matches((void*)right);
+		
+		public static bool operator ==(StateMachineCPP left, Managed.TTakesVoidPtr right) =>  left.Matches(right);
+		public static bool operator !=(StateMachineCPP left, Managed.TTakesVoidPtr right) => !left.Matches(right);
+		
+		public override bool Equals(object obj) => (obj is StateMachineCPP other) ? this == other.state : false;
+		public override int GetHashCode() => ((long)state).GetHashCode();
+	}
+	
+	public struct StaticBase
+	{
+		public ushort classID = 0;
+		public Active active = Active.Never;
+		
+		public StaticBase() { }
+	}
+	
+	public enum ForeachType
+	{
+		All,
+		Active,
+		
+		AllEntities = All,
+		ActiveEntities = Active,
+	}
+	
+	public enum ForeachGroup
+	{
+		All,
+
+		Custom0 = 0x100,
+		Custom1,
+		Custom2,
+		Custom3,
+		
+		Invalid = -1
+	}
+	
+	public enum VariableTypes : byte
+	{
+		UInt8,
+		UInt16,
+		UInt32,
+		Int8,
+		Int16,
+		Int32,
+		Enum,
+		Bool,
+		String,
+		Vector2,
+		Float,
+		Color,
+		
+		// C# type name equivalents
+		Byte = UInt8,
+		UShort = UInt16,
+		UInt = UInt32,
+		SByte = Int8,
+		Short = Int16,
+		Int = Int32,
+		
+		// Default value used for our own EditableVar (not a real value!)
+		None = 0xFF,
+	}
+	
+	[StructLayout(LayoutKind.Sequential)]
+	public class Entity
+	{
+		// ----------------------
+		// Standard Entity Events
+		// ----------------------
+
+		public void Update() { }
+		public void LateUpdate() { }
+		public static void StaticUpdate() { }
+		public void Draw() { }
+		public void Create(void* data) { }
+		public static void StageLoad() { }
+		public static void StaticLoad(void* data) => *(StaticBase*)data = new();
+		public static void Serialize() { }
+		public static void EditorLoad() { }
+		public void EditorDraw() { }
+
+		// ----------------
+		// Entity Variables
+		// ----------------
+		
+		// (note that, unlike base v5, RSDKv5U reserves space for a *vftable here even if no S3K objects actually use it)
+		// (still, makes things easier for us though, so.. how nice of them!)
+		public Vector2 position;
+		public Vector2 scale;
+		public Vector2 velocity;
+		public Vector2 updateRange;
+		public int angle;
+		public int alpha;
+		public int rotation;
+		public FixedPoint groundVel;
+		public int zdepth;
+		public ushort group;
+		public ushort classID;
+		public bool32 inRange;
+		public bool32 isPermanent;
+		public TileCollisionMode tileCollisions;
+		public bool32 interaction;
+		public bool32 onGround;
+		public Active active;
+		public byte filter;
+		public FlipFlags direction;
+		public byte drawGroup;
+		public byte collisionLayers;
+		public byte collisionPlane;
+		public CollisionMode collisionMode;
+		public DrawFX drawFX;
+		public InkEffect inkEffect;
+		public byte _visible;
+		public byte onScreen;
+
+		public bool visible
+		{
+			get => _visible != 0;
+			set => _visible = (byte)(value ? 1 : 0);
+		}
+
+		// ----------------------
+		// Extra Entity Functions
+		// ----------------------
+
+		public void Init()
+		{
+			active = Active.Bounds;
+			visible = true;
+			updateRange = Vector2.FromWhole(128, 128);
+		}
+		
+		public T* This<T>() => (T*)This();
+		public Entity* This()
+		{
+			// It's weird, but.. can't do &this, so we gotta do what we gotta do
+			fixed (void* pPosition = &position)
+				return (Entity*)((long)pPosition - 8); // (keep in mind we start with the vftable)
+		}
+
+		public ushort Slot() => (ushort)RSDKTable->GetEntitySlot(This());
+		
+		public void Destroy() => Reset(0, null);
+		public void Reset(void* data = null) => Reset((uint)classID, data);
+		public void Reset(int data) => Reset((uint)classID, (void*)data);
+		public void Reset(uint type, int data) => Reset(type, (void*)data);
+		public void Reset(uint type, void* data) => RSDKTable->ResetEntity(This(), (ushort)type, data);
+		
+		public void Copy(Entity* dst, bool32 clearThis) => RSDKTable->CopyEntity(dst, This(), clearThis);
+		
+		public bool32 CheckOnScreen(Vector2* range = null) => RSDKTable->CheckOnScreen(This(), range);
+		
+		public void AddDrawListRef(byte drawGroup) => RSDKTable->AddDrawListRef(drawGroup, Slot());
+		
+		public bool32 TileCollision(int xOffset, int yOffset, bool32 setPos) => TileCollision(collisionLayers, collisionMode, collisionPlane, xOffset, yOffset, setPos);
+		public bool32 TileCollision(ushort collisionLayers, CollisionMode collisionMode, byte collisionPlane, int xOffset, int yOffset, bool32 setPos)
+			=> RSDKTable->ObjectTileCollision(This(), collisionLayers, collisionMode, collisionPlane, xOffset, yOffset, setPos);
+		
+		public bool32 TileGrip(int xOffset, int yOffset, int tolerance) => TileGrip(collisionLayers, collisionMode, collisionPlane, xOffset, yOffset, tolerance);
+		public bool32 TileGrip(ushort collisionLayers, CollisionMode collisionMode, byte collisionPlane, int xOffset, int yOffset, int tolerance)
+			=> RSDKTable->ObjectTileGrip(This(), collisionLayers, collisionMode, collisionPlane, xOffset, yOffset, tolerance);
+		
+		public void ProcessMovement(Hitbox* outerBox, Hitbox* innerBox) => RSDKTable->ProcessObjectMovement(This(), outerBox, innerBox);
+		
+		public bool32 CheckCollisionTouchBox(Hitbox* thisHitbox, Entity* other, Hitbox* otherHitbox) => RSDKTable->CheckObjectCollisionTouchBox(This(), thisHitbox, other, otherHitbox);
+		
+		public bool32 CheckCollisionTouchCircle(int thisRadius, Entity* other, int otherRadius) => RSDKTable->CheckObjectCollisionTouchCircle(This(), thisRadius, other, otherRadius);
+
+		public byte CheckCollisionBox(Hitbox* thisHitbox, Entity* other, Hitbox* otherHitbox, bool32 setPos)
+			=> RSDKTable->CheckObjectCollisionBox(This(), thisHitbox, other, otherHitbox, setPos);
+
+		public bool32 CheckCollisionPlatform(Hitbox* thisHitbox, Entity* other, Hitbox* otherHitbox, bool32 setPos)
+			=> RSDKTable->CheckObjectCollisionPlatform(This(), thisHitbox, other, otherHitbox, setPos);
+
+		// It would be cool if we could add a [EntitySerialize] Attribute or something like that to fields, but.. then we wouldn't be able to access base entity stuff like direction, would we?
+		// So, instead, we'll just go with a normal function
+		// classID in EditableVar isn't used, so.. all we need is the entity type and name, reflection can do the rest
+		// (Even if classID might be used in RE2, we're skipping it for the same reason as SetActiveVariable and AddVarEnumValue - we can't load ourselves into RE2 anyways lol)
+		public static void SetEditableVar<T>(string name, VariableTypes type = VariableTypes.None)
+		{
+			int offset = (int)Marshal.OffsetOf<T>(name);
+			
+			// If the user didn't pass in a type manually by themselves, then let's find it with reflection
+			if (type == VariableTypes.None)
+			{
+				FieldInfo fieldInfo = typeof(T).GetField(name);
+				Type fieldType = fieldInfo.FieldType;
+				
+				// In S3K, type Enum is never used
+				// Instead, it always uses the underlying enum type (whether that be byte, short, int, signed or not)
+				// So.. let's do the same here
+				if (fieldType.IsEnum)
+					fieldType = Enum.GetUnderlyingType(fieldType);
+				
+				// We can't do a switch-case here, sorry...
+				if (fieldType == typeof(byte)) type = VariableTypes.Byte;
+				else if (fieldType == typeof(ushort)) type = VariableTypes.UShort;
+				else if (fieldType == typeof(uint)) type = VariableTypes.UInt;
+				else if (fieldType == typeof(sbyte)) type = VariableTypes.SByte;
+				else if (fieldType == typeof(short)) type = VariableTypes.Short;
+				else if (fieldType == typeof(int)) type = VariableTypes.Int;
+				//else if (fieldType.IsEnum) type = VariableTypes.Enum; // See above
+				else if (fieldType == typeof(bool32)) type = VariableTypes.Bool;
+				else if (fieldType == typeof(String)) type = VariableTypes.String;
+				else if (fieldType == typeof(Vector2)) type = VariableTypes.Vector2;
+				else if (fieldType == typeof(float)) type = VariableTypes.Float;
+				else if (fieldType == typeof(Color)) type = VariableTypes.Color;
+				else { Console.WriteLine($"Attempted to serialize field \"{name}\", but type {fieldType} isn't supported!"); return; } // Sorry..
+			}
+			
+			// (temp)
+			//Console.WriteLine($"Mock serialize: SetEditableVar(VariableTypes.{type}, \"{name}\", 0, {offset})");
+			RSDKTable->SetEditableVar((byte)type, name, 0, offset);
+		}
+
+		public static bool FindObject(string name, out ushort classID) => (classID = (ushort)(RSDKTable->FindObject(name))) > 0;
+
+		public static Entity* Create(void* data, int x, int y) => (Entity*)RSDKTable->CreateEntity(0, data, x, y);
+		public static Entity* Create(int data, int x, int y) => (Entity*)RSDKTable->CreateEntity(0, (void*)data, x, y);
+		
+		public static T* Create<T>(Vector2 pos) => Create<T>(null, pos.x, pos.y);
+		public static T* Create<T>(int data, Vector2 pos) => Create<T>((void*)data, pos.x, pos.y);
+		public static T* Create<T>(void* data, Vector2 pos) => Create<T>(data, pos.x, pos.y);
+		public static T* Create<T>(int data, int x, int y) => Create<T>((void*)data, x, y);
+		public static T* Create<T>(void* data, int x, int y)
+		{
+			FindObject(typeof(T).Name, out var classID);
+			return (T*)RSDKTable->CreateEntity(classID, data, x, y);
+		}
+		
+		public static Entity* GetEntity(ushort slot) => GetEntity<Entity>(slot);
+		public static T* GetEntity<T>(ushort slot) => (T*)RSDKTable->GetEntity(slot);
+		
+		public static void Reset(ushort slot, ushort type, int data) => Reset(slot, type, (void*)data);
+		public static void Reset(ushort slot, ushort type, void* data = null) => RSDKTable->ResetEntitySlot(slot, type, data);
+		
+		public static void Reset<T>(ushort slot, int data) => Reset<T>(slot, (void*)data);
+		public static void Reset<T>(ushort slot, void* data = null)
+		{
+			FindObject(typeof(T).Name, out var classID);
+			RSDKTable->ResetEntitySlot(slot, classID, data);
+		}
+		
+		// Instead of making a custom iterator or something, let's just go with this and make the whole list directly
+		// (maybe a bit of a cop-out, but also lets us not need foreach_return or foreach_break)
+		public static LinkedList<IntPtr> GetEntities<T>(ForeachType type, ForeachGroup group = ForeachGroup.Invalid)
+		{
+			LinkedList<IntPtr> list = new();
+
+			ushort groupID = (ushort)group;
+			if (group == ForeachGroup.Invalid)
+				FindObject(typeof(T).Name, out groupID);
+
+			T* entity = null;
+			if (type == ForeachType.All)
+				while (RSDKTable->GetAllEntities(groupID, (void**)&entity)) list.AddLast((IntPtr)entity);
+			else if (type == ForeachType.Active)
+				while (RSDKTable->GetActiveEntities(groupID, (void**)&entity)) list.AddLast((IntPtr)entity);
+
+			return list;
+		}
+	}
+	
+	// This struct is largely useless, no matter whether you're in Origins or V5U-Origins
+	// Still, it exists in base Origins, so may as well fill it out
+	[StructLayout(LayoutKind.Sequential)]
+	public struct SKUInfo
+	{
+		public enum Platform
+		{
+			PC,
+			PS4,
+			Xbox,
+			Switch,
+
+			Dev = 0xFF,
+		}
+		
+		public enum Language
+		{
+			EN,
+			FR,
+			IT,
+			GE,
+			SP,
+			JP,
+			KO,
+			SC,
+			TC
+		}
+		
+		public enum Region
+		{
+			US,
+			JP,
+			EU
+		}
+		
+		public Platform platform;  // Always Dev
+		public Language language;  // Always EN (default)
+		public Region region;      // Always US
+	}
+	
+	// Only pausePress is used in S3K, anyKeyPress is set by the engine but the rest of the struct is unknown..
+	[StructLayout(LayoutKind.Sequential)]
+	public struct UnknownInfo
+	{
+		public int unknown1;
+		public int unknown2;
+		public int unknown3;
+		public int unknown4;
+		public bool32 pausePress;
+		public int unknown5;
+		public int unknown6;
+		public int unknown7;
+		public int unknown8;
+		public int unknown9;
+		public bool32 anyKeyPress;
+		public int unknown10;
+	}
+	
+	// TODO: Make proper get/setters for string literals?
+	// Not just here, but for the handful of others as well
+	public struct GameInfo
+	{
+		public unsafe fixed byte title[0x40];
+		public unsafe fixed byte subtitle[0x100];
+		public unsafe fixed byte version[0x10];
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x10)]
+	public struct Hash
+	{
+		private static readonly MD5 hashGenerator = MD5.Create();
+		
+		[FieldOffset(0)] public unsafe fixed byte hash[16];
+		
+		public Hash(string s)
+		{
+			byte[] h = hashGenerator.ComputeHash(Encoding.UTF8.GetBytes(s));
+			for (int i = 0; i < 16; i++)
+				hash[i] = h[i];
+		}
+		
+		public bool Equals(Hash s)
+		{
+			for (int i = 0; i < 16; i++)
+				if (hash[i] != s.hash[i]) return false;
+			return true;
+		}
+		
+		public bool Equals(string s) => Equals(new Hash(s));
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x48)]
+	public struct SceneListEntry
+	{
+		[FieldOffset(0x00)] public Hash hash;
+		[FieldOffset(0x10)] public unsafe fixed byte name[0x20];
+		[FieldOffset(0x30)] public unsafe fixed byte folder[0x10];
+		[FieldOffset(0x40)] public unsafe fixed byte id[4];
+		[FieldOffset(0x44)] public byte filter;
+		// 3 bytes of padding
+	}
+	
+	public struct SceneListInfo
+	{
+		public Hash hash;
+		public unsafe fixed byte name[0x20];
+		
+		public ushort sceneOffsetStart;
+		public ushort sceneOffsetEnd;
+		public byte sceneCount;
+	}
+	
+	public struct SceneInfo
+	{
+		public Entity* entity;
+		public SceneListEntry* listData;
+		public SceneListInfo* listCategory;
+		public int timeCounter;
+		public int currentDrawGroup;
+		public int currentScreenID;
+		public ushort listPos;
+		public ushort entitySlot;
+		public ushort createSlot;
+		public ushort classCount;
+		public bool32 inEditor;
+		public bool32 effectGizmo;
+		public bool32 debugMode;
+		public bool32 useGlobalScripts;
+		public bool32 timeEnabled;
+		public byte activeCategory;
+		public byte categoryCount;
+		public byte state; // TODO: enum for this (see below)
+		public byte filter;
+		public byte milliseconds;
+		public byte seconds;
+		public byte minutes;
+	}
+	
+	public static class Stage
+	{
+		public static void SetScene(string categoryName, string sceneName) => RSDKTable->SetScene(categoryName, sceneName);
+		public static bool32 CheckValidScene() => RSDKTable->CheckValidScene();
+		public static bool32 CheckSceneFolder(string folderName) => RSDKTable->CheckSceneFolder(folderName);
+		public static void LoadScene() => RSDKTable->LoadScene();
+		
+		// TODO: make enum for this (see above)
+		public static void SetEngineState(byte state) => RSDKTable->SetEngineState(state);
+		public static void ForceHardReset(bool32 shouldHardReset) => RSDKTable->ForceHardReset(shouldHardReset);
+		
+		// i mean hey, the official API has this.. but it's weird to only have it for this and not anything else lol
+		public static SceneInfo* info => engineInfo->sceneInfo;
+	}
+	
+	public struct InputState
+	{
+		public bool32 down;
+		public bool32 press;
+		public int keyMap;
+	}
+	
+	public struct ControllerState
+	{
+		public InputState keyUp;
+		public InputState keyDown;
+		public InputState keyLeft;
+		public InputState keyRight;
+		public InputState keyA;
+		public InputState keyB;
+		public InputState keyC;
+		public InputState keyX;
+		public InputState keyY;
+		public InputState keyZ;
+		public InputState keyStart;
+		public InputState keySelect;
+	}
+	
+	public struct AnalogState
+	{
+		public InputState keyUp;
+		public InputState keyDown;
+		public InputState keyLeft;
+		public InputState keyRight;
+		public InputState keyStick;
+		public float deadzone;
+		public float hDelta;
+		public float vDelta;
+	}
+	
+	public struct TriggerState
+	{
+		public InputState keyBumper;
+		public InputState keyTrigger;
+		public float bumperDelta;
+		public float triggerDelta;
+	}
+	
+	public struct TouchInfo
+	{
+		public unsafe fixed float x[0x10];
+		public unsafe fixed float y[0x10];
+		UNMANAGED_FIXED_ARRAY(bool32, down, 0x40) // bool32 down[0x10]
+
+		public byte count;
+	}
+	
+	[StructLayout(LayoutKind.Explicit)]
+	public struct ScreenInfo
+	{
+		[FieldOffset(0)] public unsafe fixed ushort frameBuffer[1280 * 240];
+
+		[FieldOffset(0x96000)] public Vector2 position;
+		[FieldOffset(0x96008)] public Vector2 size;
+		[FieldOffset(0x96010)] public Vector2 center;
+		[FieldOffset(0x96018)] public int pitch;
+		[FieldOffset(0x9601C)] public int clipBound_X1;
+		[FieldOffset(0x96020)] public int clipBound_Y1;
+		[FieldOffset(0x96024)] public int clipBound_X2;
+		[FieldOffset(0x96028)] public int clipBound_Y2;
+		[FieldOffset(0x9602C)] public int waterDrawPos;
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 64)]
+	public struct Matrix
+	{
+		[FieldOffset(0)] public unsafe fixed int values[4 * 4]; // int values[4][4]
+		
+		// Let's start off as the identity matrix instead of all zeroes if our constructor is called
+		public Matrix() => SetIdentity();
+		
+		public Matrix(Matrix other)
+		{
+			fixed (Matrix* m = &this)
+				Copy(m, &other);
+		}
+		
+		// Values are stored row-major (so ie [0, 3] is the translation portion for X)
+		// You should never need to access these values directly in most cases, but you still can if ya want
+		public int this[int r, int c]
+		{
+			get => values[(r * 4) + c];
+			set => values[(r * 4) + c] = value;
+		}
+		
+		public void SetIdentity() { fixed (Matrix* m = &this) { RSDKTable->SetIdentityMatrix(m); } }
+		
+		// Given that all the other matrix functions reset to the identity matrix, let's go ahead and make that the default for Translate too
+		public void TranslateX(int x, bool setIdentity = true) { fixed (Matrix* m = &this) RSDKTable->MatrixTranslateXYZ(m, x, 0, 0, setIdentity); }
+		public void TranslateY(int y, bool setIdentity = true) { fixed (Matrix* m = &this) RSDKTable->MatrixTranslateXYZ(m, 0, y, 0, setIdentity); }
+		public void TranslateZ(int z, bool setIdentity = true) { fixed (Matrix* m = &this) RSDKTable->MatrixTranslateXYZ(m, 0, 0, z, setIdentity); }
+		
+		public void Translate(int x, int y, int z, bool setIdentity = true) { fixed (Matrix* m = &this) RSDKTable->MatrixTranslateXYZ(m, x, y, z, setIdentity); }
+		public void TranslateXYZ(int x, int y, int z, bool setIdentity = true) { fixed (Matrix* m = &this) RSDKTable->MatrixTranslateXYZ(m, x, y, z, setIdentity); }
+		
+		public void Scale(int s) { fixed (Matrix* m = &this) RSDKTable->MatrixScaleXYZ(m, s, s, s); }
+		public void Scale(int x, int y, int z) { fixed (Matrix* m = &this) RSDKTable->MatrixScaleXYZ(m, x, y, z); }
+		public void ScaleXYZ(int x, int y, int z) { fixed (Matrix* m = &this) RSDKTable->MatrixScaleXYZ(m, x, y, z); }
+		
+		public void RotateX(int angle) { fixed (Matrix* m = &this) RSDKTable->MatrixRotateX(m, angle); }
+		public void RotateY(int angle) { fixed (Matrix* m = &this) RSDKTable->MatrixRotateY(m, angle); }
+		public void RotateZ(int angle) { fixed (Matrix* m = &this) RSDKTable->MatrixRotateZ(m, angle); }
+		
+		public void Rotate(int x, int y, int z) { fixed (Matrix* m = &this) { RSDKTable->MatrixRotateXYZ(m, x, y, z); } }
+		public void RotateXYZ(int x, int y, int z) { fixed (Matrix* m = &this) { RSDKTable->MatrixRotateXYZ(m, x, y, z); } }
+		
+		public void Inverse() { fixed (Matrix* m = &this) RSDKTable->MatrixInverse(m, m); }
+		
+		public void Multiply(ref Matrix right)
+		{
+			// this feels.. wrong
+			// Multiply(ref this, ref this, ref right);
+			
+			// So, let's just with this instead
+			fixed (Matrix* pThis = &this)
+			fixed (Matrix* pRight = &right)
+				RSDKTable->MatrixMultiply(pThis, pThis, pRight);
+		}
+		
+		public static Matrix operator *(Matrix left, Matrix right)
+		{
+			Matrix result = new();
+			Multiply(ref result, ref left, ref right);
+			return result;
+		}
+		
+		public static void Multiply(ref Matrix dest, ref Matrix matrixA, ref Matrix matrixB)
+		{
+			fixed (Matrix* d = &dest)
+			fixed (Matrix* a = &matrixA)
+			fixed (Matrix* b = &matrixB)
+				RSDKTable->MatrixMultiply(d, a, b);
+		}
+		
+		public static void Copy(Matrix* matDest, Matrix* matSrc) => RSDKTable->MatrixCopy(matDest, matSrc);
+		public static void Transpose(Matrix* matDest, Matrix* matSrc) => RSDKTable->MatrixCopy(matDest, matSrc); // new GameAPI name.. but isn't it still copying? it's not actually transposing..
+		
+		public static void Inverse(Matrix* dest, Matrix* matrix) => RSDKTable->MatrixInverse(dest, matrix);
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 16)]
+	public struct String
+	{
+		[FieldOffset(0)]  public char*  chars = null;
+		[FieldOffset(8)]  public ushort length = 0;
+		[FieldOffset(10)] public ushort size = 0; // (or capacity, in other words)
+		
+		// (four bytes of padding)
+		
+		public String() => Init("");
+		public String(string str) => Init(str);
+
+		public String(ref String other)
+		{
+			fixed (String* dst = &this)
+			fixed (String* src = &other)
+				RSDKTable->CopyString(dst, src);
+		}
+		
+		// GameAPI calls the second param "length" even though it corresponds to "size" in this struct..
+		// Let's go ahead and rename it to capacity, to (hopefully) make it clearer
+		public void Init(string str, uint capacity = 0)
+		{
+			fixed (String* s = &this) RSDKTable->InitString(s, str, capacity);
+		}
+
+		public void Set(string str)
+		{
+			fixed (String* s = &this) RSDKTable->SetString(s, str);
+		}
+
+		public void Append(String* str) { fixed (String* s = &this) RSDKTable->AppendString(s, str); }
+		public void Append(string str)
+		{
+			var tempStr = new String();
+			tempStr.Set(str);
+			fixed (String* s = &this)
+				RSDKTable->AppendString(s, &tempStr);
+		}
+
+		public static void Copy(String* dst, String* src) => RSDKTable->CopyString(dst, src);
+		public static void Copy(String* dst, string src) => RSDKTable->SetString(dst, src);
+		public static bool32 Compare(String* strA, String* strB, uint exactMatch) => RSDKTable->CompareStrings(strA, strB, exactMatch);
+
+		public void CStr(char* buffer) { fixed (String* s = &this) RSDKTable->GetCString(buffer, s); }
+
+		public bool32 Initialized { get => chars != null; }
+		public bool32 Empty { get => length == 0; }
+
+		public void SetSpriteString(SpriteAnimation spriteAni, ushort listID) { fixed (String* s = &this) RSDKTable->SetSpriteString(spriteAni.id, listID, s); }
+		
+		public int GetWidth(SpriteAnimation spriteAni, ushort listID, int spacing)
+		{
+			fixed (String* s = &this) return RSDKTable->GetStringWidth(spriteAni.id, listID, s, 0, length, spacing);
+		}
+		
+		public int GetWidth(SpriteAnimation spriteAni, ushort listID, int start, int length, int spacing)
+		{
+			fixed (String* s = &this) return RSDKTable->GetStringWidth(spriteAni.id, listID, s, start, length, spacing);
+		}
+
+		public void LoadStrings(string filepath)
+		{
+			fixed (String* s = &this) RSDKTable->LoadStringList(s, filepath, 16);
+		}
+		public bool32 Split(String* list, int startID, int count) { fixed (String* s = &this) return RSDKTable->SplitStringList(list, s, startID, count); }
+
+		public override string ToString() => new string(chars);
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 8)]
+	public struct Hitbox
+	{
+		[FieldOffset(0)] public short left;
+		[FieldOffset(2)] public short top;
+		[FieldOffset(4)] public short right;
+		[FieldOffset(6)] public short bottom;
+		
+		// So.. we *could* do normal constructors, but..
+		public Hitbox() => left = top = right = bottom = 0;
+		public Hitbox(short radius)
+		{
+			left = top = (short)(-radius);
+			right = bottom = radius;
+		}
+		
+		public Hitbox(short l, short t, short r, short b)
+		{
+			left = l;
+			top = t;
+			right = r;
+			bottom = b;
+		}
+		
+		// I think something like this would be neater?
+		public static Hitbox FromRadius(short radius) => new(radius);
+		public static Hitbox FromLTRB(short left, short top, short right, short bottom) => new(left, top, right, bottom);
+		
+		private static Hitbox _empty = new();
+		public static Hitbox Empty => _empty;
+		
+		public bool32 IsEmpty => (left == 0) && (top == 0) && (right == 0) && (bottom == 0);
+		
+		public override string ToString() => $"({left}, {top}, {right}, {bottom})";
+	}
+	
+	public struct Mesh
+	{
+		public ushort id = 0xFFFF;
+
+		public Mesh() { }
+		public Mesh(ushort id) => this.id = id;
+
+		public static Mesh Load(string path, Scope scope = Scope.Stage) => new(RSDKTable->LoadMesh(path, (byte)scope));
+
+		public void LoadMesh(string path, Scope scope = Scope.Stage) => id = RSDKTable->LoadMesh(path, (byte)scope);
+
+		public bool32 Loaded => id != 0xFFFF;
+
+		public bool32 Matches(Mesh other) => id == other.id;
+		public bool32 Matches(Mesh* other) => other != null ? id == other->id : id == 0xFFFF;
+	}
+	
+	public struct Scene3D
+	{
+		public ushort id = 0xFFFF;
+		
+		public Scene3D() { }
+		public Scene3D(ushort id) => this.id = id;
+
+		public static Scene3D Create(string name, ushort faceCount, Scope scope = Scope.Stage) => new(RSDKTable->Create3DScene(name, faceCount, (byte)scope));
+		
+		public void Prepare() => RSDKTable->Prepare3DScene(id);
+		public void Draw() => RSDKTable->Draw3DScene(id);
+		
+		// (these only matter if your rendering mode has shading, obviously)
+		public void SetDiffuseColor(byte r, byte g, byte b) => RSDKTable->SetDiffuseColor(id, r, g, b);
+		public void SetDiffuseIntensity(byte r, byte g, byte b) => RSDKTable->SetDiffuseIntensity(id, r, g, b);
+		public void SetSpecularIntensity(byte r, byte g, byte b) => RSDKTable->SetSpecularIntensity(id, r, g, b);
+		
+		// ..yeah, not the best names but it's the best we got..
+		// TODO: we can do better than that.. right?
+		public enum DrawType
+		{
+			Wireframe = 0,
+			SolidColor = 1,
+			Unused1 = 2,
+			Unused2 = 3,
+			Wireframe_Shaded = 4,
+			SolidColor_Shaded = 5,
+			SolidColor_Shaded_Blended = 6,
+			Wireframe_Screen = 7,
+			SolidColor_Screen = 8,
+			Wireframe_Shaded_Screen = 9,
+			SolidColor_Shaded_Screen = 10,
+			SolidColor_Shaded_Blended_Screen = 11
+		}
+		
+		/*
+		// this sucks why couldn't they just be neat flags :(
+		// we're so close to having shaded be bit 3, and screen being bit 4, but.. ig not :p
+		public enum DrawType
+		{
+			0000 Wireframe = 0,
+			0001 SolidColor = 1,
+			0010 Unused1 = 2,
+			0011 Unused2 = 3,
+			
+			0100 Wireframe_Shaded = 4,
+			0101 SolidColor_Shaded = 5,
+			0110 SolidColor_Shaded_Blended = 6,
+			0111 Wireframe_Screen = 7,
+			
+			1000 SolidColor_Screen = 8,
+			1001 Wireframe_Shaded_Screen = 9,
+			1010 SolidColor_Shaded_Screen = 10,
+			1011 SolidColor_Shaded_Blended_Screen = 11
+		}
+		*/
+		
+		// TODO:
+		// okay so apparently it's matNormals instead of matView?
+		// - GameAPI and Mania call the functions AddModelTo3DScene/AddMeshFrameTo3DScene and the second mat is matView, while
+		// - the v5 decomp calls them AddModelToScene/AddMeshFrameToScene, and the second parameter is matNormals (which appears to be right)
+		
+		public void AddModel(Mesh model, DrawType drawMode, ref Matrix matWorld, ref Matrix matView, Color color)
+		{
+			fixed (Matrix* pWorld = &matWorld)
+			fixed (Matrix* pView = &matView)
+				AddModel(model, drawMode, pWorld, pView, color);
+		}
+		
+		// Version without matNormals
+		public void AddModel(Mesh model, DrawType drawMode, ref Matrix matWorld, Color color)
+		{
+			fixed (Matrix* pWorld = &matWorld)
+				AddModel(model, drawMode, pWorld, null, color);
+		}
+		
+		public void AddModel(Mesh model, DrawType drawMode, Matrix* matWorld, Matrix* matView, Color color)
+			=> RSDKTable->AddModelTo3DScene(model.id, id, (byte)drawMode, matWorld, matView, color);
+		
+		public void AddMesh(Mesh mesh, ref Animator animator, DrawType drawMode, ref Matrix matWorld, ref Matrix matView, Color color)
+		{
+			fixed (Animator* pAni = &animator)
+				AddMesh(mesh, pAni, drawMode, ref matWorld, ref matView, color);
+		}
+		
+		// Version without matNormals
+		public void AddMesh(Mesh mesh, ref Animator animator, DrawType drawMode, ref Matrix matWorld, Color color)
+		{
+			fixed (Animator* pAni = &animator)
+			fixed (Matrix* pWorld = &matWorld)
+				AddMesh(mesh, pAni, drawMode, pWorld, null, color);
+		}
+		
+		public void AddMesh(Mesh mesh, Animator* animator, DrawType drawMode, ref Matrix matWorld, ref Matrix matView, Color color)
+		{
+			fixed (Matrix* pWorld = &matWorld)
+			fixed (Matrix* pView = &matView)
+				AddMesh(mesh, animator, drawMode, pWorld, pView, color);
+		}
+		
+		public void AddMesh(Mesh mesh, Animator* animator, DrawType drawMode, Matrix* matWorld, Matrix* matView, Color color)
+			=> RSDKTable->AddMeshFrameTo3DScene(mesh.id, id, animator, (byte)drawMode, matWorld, matView, color);
+	}
+	
+	public struct SpriteSheet
+	{
+		public ushort id = 0xFFFF;
+		
+		public SpriteSheet() { }
+		public SpriteSheet(ushort id) => this.id = id;
+
+		public static SpriteSheet Load(string path, Scope scope = Scope.Stage) => new(RSDKTable->LoadSpriteSheet(path, (byte)scope));
+		
+		public void LoadSheet(string path, Scope scope = Scope.Stage) => RSDKTable->LoadSpriteSheet(path, (byte)scope);
+		public bool32 Loaded => id != 0xFFFF;
+		
+		public bool32 Matches(SpriteSheet other) => id == other.id;
+		public bool32 Matches(SpriteSheet* other) => other != null ? id == other->id : id == 0xFFFF;
+	}
+	
+	public struct SpriteFrame
+	{
+		public short sprX;
+		public short sprY;
+		public short width;
+		public short height;
+		public short pivotX;
+		public short pivotY;
+		public ushort duration;
+		public ushort unicodeChar;
+		public byte sheetID;
+		
+		UNMANAGED_FIXED_ARRAY(Hitbox, hitboxes, 64) // Hitbox hitboxes[8]
+	}
+	
+	public struct SpriteAnimation
+	{
+		public ushort id = 0xFFFF;
+
+		public SpriteAnimation() { }
+		public SpriteAnimation(ushort id) => this.id = id;
+
+		public static SpriteAnimation Load(string path, Scope scope = Scope.Stage) => new(RSDKTable->LoadSpriteAnimation(path, (byte)scope));
+
+		public void LoadAnimation(string path, Scope scope = Scope.Stage) => id = RSDKTable->LoadSpriteAnimation(path, (byte)scope);
+		public void Create(string filename, uint frameCount, uint listCount, Scope scope = Scope.Stage) => id = RSDKTable->CreateSpriteAnimation(filename, frameCount, listCount, (byte)scope);
+
+		public void Edit(ushort listID, string name, int frameOffset, ushort frameCount, short speed, byte loopIndex, RotationStyle rotationStyle) => RSDKTable->EditSpriteAnimation(id, listID, name, frameOffset, frameCount, speed, loopIndex, rotationStyle);
+
+		public ushort FindAnimation(string name) => RSDKTable->FindSpriteAnimation(id, name);
+
+		public SpriteFrame* GetFrame(ushort animID, int frameID) => RSDKTable->GetFrame(id, animID, frameID);
+
+		public bool32 Loaded => id != 0xFFFF;
+
+		public bool32 Matches(SpriteAnimation other) => id == other.id;
+		public bool32 Matches(SpriteAnimation* other) => other != null ? id == other->id : id == 0xFFFF;
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x20)]
+	public struct Animator
+	{
+		[FieldOffset(0x00)] public SpriteFrame* frames;
+		[FieldOffset(0x08)] public int frameID;
+		[FieldOffset(0x0C)] public ushort animationID;
+		[FieldOffset(0x0E)] public ushort prevAnimationID;
+		[FieldOffset(0x10)] public ushort speed;
+		[FieldOffset(0x12)] public ushort timer;
+		[FieldOffset(0x14)] public ushort frameDuration;
+		[FieldOffset(0x16)] public ushort frameCount;
+		[FieldOffset(0x18)] public sbyte loopIndex;
+		[FieldOffset(0x19)] public RotationStyle rotationStyle;
+
+		public void SetAnimation(SpriteAnimation spriteAni, ushort listID, bool32 forceApply = default, int frameID = 0)
+		{
+			fixed (Animator* ani = &this) RSDKTable->SetSpriteAnimation(spriteAni.id, listID, ani, forceApply, frameID);
+		}
+
+		// In addition to using taking listID as a ushort, let's also take an enum value for it
+		// This lets us have ie `private enum Animation { Idle, Walk, Run }` and just pass in Animation.Idle, instead of needing to cast it to a ushort every time
+		public void SetAnimation<T>(SpriteAnimation spriteAni, T listID, bool32 forceApply = default, int frameID = 0)  where T : struct, Enum
+			=> SetAnimation(spriteAni, Convert.ToUInt16(listID), forceApply, frameID);
+		
+		public void SetAnimation(Mesh mesh, short speed, byte loopIndex, bool32 forceApply = default, short frameID = 0)
+		{
+			fixed (Animator* ani = &this) RSDKTable->SetModelAnimation(mesh.id, ani, speed, loopIndex, forceApply, frameID);
+		}
+
+		public void Process() { fixed (Animator* ani = &this) RSDKTable->ProcessAnimation(ani); }
+		public int GetFrameID() { fixed (Animator* ani = &this) return RSDKTable->GetFrameID(ani); }
+		public Hitbox* GetHitbox(byte id) { fixed (Animator* ani = &this) return RSDKTable->GetHitbox(ani, id); }
+
+		public SpriteFrame* GetFrame() => &frames[frameID];
+		public SpriteFrame* GetFrame(int frame) => &frames[frame];
+		public SpriteFrame* GetFrame(SpriteAnimation spriteAni) => spriteAni.GetFrame(animationID, frameID);
+
+		public void DrawSprite(Vector2* drawPos = null, bool32 screenRelative = default) { fixed (Animator* ani = &this) RSDKTable->DrawSprite(ani, drawPos, screenRelative); }
+		public void DrawString(Vector2* position, String* @string, int endFrame, int textLength, int align, int spacing, Vector2* charOffsets, bool32 screenRelative)
+		{
+			fixed (Animator* ani = &this) RSDKTable->DrawText(ani, position, @string, endFrame, textLength, align, spacing, null, charOffsets, screenRelative);
+		}
+
+		public void DrawTiles(ushort tileID) { fixed (Animator* ani = &this) RSDKTable->DrawDynamicAniTiles(ani, tileID); }
+	}
+	
+	public struct Channel
+	{
+		public byte id;
+		
+		public Channel() => id = 0;
+		public Channel(byte id) => this.id = id;
+
+		public void SetAttributes(float volume, float pan, float speed) => RSDKTable->SetChannelAttributes(id, volume, pan, speed);
+
+		public void Stop() => RSDKTable->StopChannel(id);
+		public void Pause() => RSDKTable->PauseChannel(id);
+		public void Resume() => RSDKTable->ResumeChannel(id);
+		
+		public bool32 Active { get => RSDKTable->ChannelActive(id); }
+		public uint Position { get => RSDKTable->GetChannelPos(id); }
+
+		// (Last parameter doesn't particularly matter in the context of Origins, so..)
+		public int PlayStream(string filename, uint startPos, uint loopPoint, bool32 loadASync = default) => RSDKTable->PlayStream(filename, (byte)id, startPos, loopPoint, loadASync);
+	}
+	
+	public struct SoundFX
+	{
+		public ushort id = 0xFFFF;
+		
+		public SoundFX() { }
+		public SoundFX(ushort id) => this.id = id;
+		
+		public static SoundFX Get(string path) => new(RSDKTable->GetSfx(path));
+		
+		public void GetSound(string path) => id = RSDKTable->GetSfx(path);
+		public Channel Play(int loopPoint = 0, int priority = 0xFF) => new Channel((byte)RSDKTable->PlaySfx(id, loopPoint, priority));
+		public void Stop() => RSDKTable->StopSfx(id);
+		
+		public bool32 Loaded => id != 0xFFFF;
+		public bool32 IsPlaying => RSDKTable->IsSfxPlaying(id);
+		
+		public static void StopAll() => RSDKTable->StopAllSfx();
+		
+		public bool32 Matches(SoundFX other) => id == other.id;
+		public bool32 Matches(SoundFX* other) => other != null ? id == other->id : id == 0xFFFF;
+	}
+	
+	// Math namespace already exists in System, so.. say hi to "MathRSDK"!
+	public static class MathRSDK
+	{
+		public static int Sin1024(int angle) => RSDKTable->Sin1024(angle);
+		public static int Cos1024(int angle) => RSDKTable->Cos1024(angle);
+		public static int Tan1024(int angle) => RSDKTable->Tan1024(angle);
+		public static int ASin1024(int angle) => RSDKTable->ASin1024(angle);
+		public static int ACos1024(int angle) => RSDKTable->ACos1024(angle);
+		
+		public static int Sin512(int angle) => RSDKTable->Sin512(angle);
+		public static int Cos512(int angle) => RSDKTable->Cos512(angle);
+		public static int Tan512(int angle) => RSDKTable->Tan512(angle);
+		public static int ASin512(int angle) => RSDKTable->ASin512(angle);
+		public static int ACos512(int angle) => RSDKTable->ACos512(angle);
+		
+		public static int Sin256(int angle) => RSDKTable->Sin256(angle);
+		public static int Cos256(int angle) => RSDKTable->Cos256(angle);
+		public static int Tan256(int angle) => RSDKTable->Tan256(angle);
+		public static int ASin256(int angle) => RSDKTable->ASin256(angle);
+		public static int ACos256(int angle) => RSDKTable->ACos256(angle);
+		
+		public static byte ATan2(int x, int y) => RSDKTable->ATan2(x, y);
+		
+		public static int Rand(int min, int max) => RSDKTable->Rand(min, max);
+		
+		public static int RandSeeded(int min, int max, int* seed) => RSDKTable->RandSeeded(min, max, seed);
+		public static int RandSeeded(int min, int max, ref int seed)
+		{
+			fixed (int* pSeed = &seed)
+				return RandSeeded(min, max, pSeed);
+		}
+		
+		public static void SetRandSeed(int seed) => RSDKTable->SetRandSeed(seed);
+	}
+	
+	// map out? places to double check:
+	// - S3K_SSZSetup::StaticUpdate
+	// - HCZ2WallEvent::StageLoad
+	// - S3K_DEZSetup::StageLoad (best?)
+	// - TitleSeq::StaticUpdate
+	[StructLayout(LayoutKind.Sequential, Size = 0x14)]
+	public struct ScrollInfo
+	{
+		public int tilePos;
+		public int parallaxFactor;
+		public int scrollSpeed;
+		public int scrollPos;
+		public byte deform;
+		public byte unknown;
+	}
+	
+	public struct ScanlineInfo
+	{
+		public Vector2 position;
+		public Vector2 deform;
+	}
+	
+	public enum Solidity : byte
+	{
+		None,
+		Top,
+		Sides,
+		All, // Top | Sides
+		
+		AllButTop = Sides
+	}
+	
+	public struct Tile
+	{
+		public ushort id = 0xFFFF;
+
+		public Tile() { }
+		public Tile(ushort id) => this.id = id;
+
+		public ushort Index
+		{
+			get => (ushort)(id & 0x3FF);
+			set
+			{
+				uint store = (ushort)(id >> 10);
+				id = (ushort)(value | (store << 10));
+			}
+		}
+		
+		public FlipFlags Direction
+		{
+			get	=> (FlipFlags)((id >> 10) & 3);
+			set
+			{
+				id &= unchecked((ushort)~(3 << 10));
+				id |= (ushort)(((byte)value & 3) << 10);
+			}
+		}
+
+		public Solidity SolidityA
+		{
+			get => (Solidity)((id >> 12) & 3);
+			set
+			{
+				id &= unchecked((ushort)~(3 << 12));
+				id |= (ushort)(((byte)value & 3) << 12);
+			}
+		}
+
+		public Solidity SolidityB
+		{
+			get => (Solidity)((id >> 14) & 3);
+			set
+			{
+				id &= unchecked((ushort)~(3 << 14));
+				id |= (ushort)(((byte)value & 3) << 14);
+			}
+		}
+
+		public bool isBlank => id == 0xFFFF;
+
+		private static Tile _blank = new();
+		public static Tile Blank => _blank;
+		
+		// Would be nice to have get/setters for Angle and Flags, but that cPlane bit has other plans
+		
+		public int GetAngle(byte cPlane, CollisionMode cMode) => RSDKTable->GetTileAngle(id, cPlane, (byte)cMode);
+		public void SetAngle(byte cPlane, CollisionMode cMode, byte angle) => RSDKTable->SetTileAngle(id, cPlane, (byte)cMode, angle);
+		
+		public byte GetFlags(byte cPlane) => RSDKTable->GetTileFlags(id, cPlane);
+		public void SetFlags(byte cPlane, byte flag) => RSDKTable->SetTileFlags(id, cPlane, flag);
+		
+		public void CopyTo(ushort dst, ushort count = 1) => RSDKTable->CopyTile(dst, Index, count);
+		
+		public static void Copy(ushort dst, ushort src, ushort count = 1) => RSDKTable->CopyTile(dst, src, count);
+	}
+	
+	public delegate void TTakesScanlineInfoPtr(ScanlineInfo* scanlines);
+	public struct TileLayer
+	{
+		public enum Type
+		{
+			HScroll,
+			VScroll,
+			RotoZoom,
+			Basic,
+		}
+		
+		public Type type;
+
+		public unsafe fixed byte drawGroup[4];
+
+		public byte widthShift;
+		public byte heightShift;
+		public ushort width;
+		public ushort height;
+		public Vector2 position;
+		public int parallaxFactor;
+		public int scrollSpeed;
+		public int scrollPos; // 0x1c
+		public int deformationOffset;
+		public int deformationOffsetW;
+
+		public unsafe fixed int deformationData[0x400];
+		public unsafe fixed int deformationDataW[0x400];
+
+		public void* scanlineCallback;
+		public void SetScanlineCallback(void* cb) => scanlineCallback = cb;
+		public void SetScanlineCallback(TTakesScanlineInfoPtr cb) => SetScanlineCallback((void*)Managed.GetFunctionPtr<TTakesScanlineInfoPtr>(cb));
+		
+		public ushort scrollInfoCount;
+
+		// TODO: i'm assuming sizeof(ScrollInfo) is 20 and not 18? I'll have to double check..
+		UNMANAGED_FIXED_ARRAY(ScrollInfo, scrollInfo, 0x1400)  // offset 0x2304?
+
+		public unsafe fixed int name[4];
+
+		public Tile* layout;
+		public byte* lineScroll;
+
+		public void ProcessParallax() { fixed (TileLayer* l = &this) RSDKTable->ProcessParallax(l); }
+	}
+	
+	public struct SceneLayer
+	{
+		public ushort id = 0xFFFF;
+		
+		public SceneLayer() { }
+		public SceneLayer(ushort id) => this.id = id;
+		
+		public static SceneLayer Get(string name) => new(RSDKTable->GetTileLayerID(name));
+		// (C++ GameAPI has a Set method here, but.. id is public anyways, so..?)
+		
+		public bool32 Loaded => id != 0xFFFF;
+		
+		public TileLayer* GetTileLayer() => RSDKTable->GetTileLayer(id);
+		
+		public void Size(Vector2* size, bool32 usePixelUnits) => RSDKTable->GetLayerSize(id, size, usePixelUnits);
+		public void Size(ref Vector2 size, bool32 usePixelUnits)
+		{
+			fixed (Vector2* pSize = &size)
+				Size(pSize, usePixelUnits);
+		}
+		
+		// We're returning by value, not by reference, so this isn't returning an invalid object or anything
+		public Vector2 Size(bool32 usePixelUnits)
+		{
+			Vector2 size;
+			Size(&size, usePixelUnits);
+			return size;
+		}
+		
+		public Tile this[int x, int y]
+		{
+			get => GetTile(x, y);
+			set => SetTile(x, y, value);
+		}
+		
+		public Tile GetTile(int x, int y) => new(RSDKTable->GetTile(id, x, y));
+		public void SetTile(int x, int y, Tile tile) => RSDKTable->SetTile(id, x, y, tile.id);
+		
+		public Tile this[Vector2 pos]
+		{
+			get => GetTile(pos);
+			set => SetTile(pos, value);
+		}
+		
+		public Tile GetTile(Vector2 pos) => GetTile(pos.x, pos.y);
+		public void SetTile(Vector2 pos, Tile tile) => SetTile(pos.x, pos.y, tile);
+		
+		public static TileLayer* GetTileLayer(string name) => RSDKTable->GetTileLayer(RSDKTable->GetTileLayerID(name));
+		public static TileLayer* GetTileLayer(ushort id) => RSDKTable->GetTileLayer(id);
+		
+		public static void Copy(SceneLayer dstLayer, int dstStartX, int dstStartY, SceneLayer srcLayer, int srcStartX, int srcStartY, int countX, int countY)
+			=> RSDKTable->CopyTileLayer(dstLayer.id, dstStartX, dstStartY, srcLayer.id, srcStartX, srcStartY, countX, countY);
+		
+		public bool32 Matches(SceneLayer other) => id == other.id;
+		public bool32 Matches(SceneLayer* other) => other != null ? id == other->id : id == 0xFFFF;
+	}
+	
+	// TODO: double check if this alignment/padding is correct?
+	[StructLayout(LayoutKind.Explicit, Size = 80)]
+	public struct CollisionSensor
+	{
+		[FieldOffset(0x00)] UNMANAGED_FIXED_ARRAY(Sensor, sensors, 80) // Sensor[5]
+		
+		[FieldOffset(0x00)] public Sensor sensorA;
+		[FieldOffset(0x10)] public Sensor sensorB;
+		[FieldOffset(0x20)] public Sensor sensorC;
+		[FieldOffset(0x30)] public Sensor sensorD;
+		[FieldOffset(0x40)] public Sensor center;
+		
+		// 0: 
+		// 1: 
+		// 2: 
+		// 3: 
+		// 4: center
+		
+		[StructLayout(LayoutKind.Explicit, Size = 16)]
+		public struct Sensor
+		{
+			[FieldOffset(0x00)] public Vector2 position;
+			[FieldOffset(0x08)] public bool32 collided;
+			[FieldOffset(0x0C)] public byte angle;
+			
+			public void FindFloorPosition() { fixed (Sensor* s = &this) RSDKTable->FindFloorPosition(s); }
+			public void FloorCollision() { fixed (Sensor* s = &this) RSDKTable->FloorCollision(s); }
+			
+			public void FindLWallPosition() { fixed (Sensor* s = &this) RSDKTable->FindLWallPosition(s); }
+			public void LWallCollision() { fixed (Sensor* s = &this) RSDKTable->LWallCollision(s); }
+			
+			public void FindRoofPosition() { fixed (Sensor* s = &this) RSDKTable->FindRoofPosition(s); }
+			public void RoofCollision() { fixed (Sensor* s = &this) RSDKTable->RoofCollision(s); }
+			
+			public void FindRWallPosition() { fixed (Sensor* s = &this) RSDKTable->FindRWallPosition(s); }
+			public void RWallCollision() { fixed (Sensor* s = &this) RSDKTable->RWallCollision(s); }
+		}
+		
+		public void SetPathGripSensors() { fixed (CollisionSensor* s = &this) RSDKTable->SetPathGripSensors(s); }
+	}
+	
+	public struct CollisionMask
+	{
+		public unsafe fixed byte floorMasks[16];
+		public unsafe fixed byte lWallMasks[16];
+		public unsafe fixed byte rWallMasks[16];
+		public unsafe fixed byte  roofMasks[16];
+	}
+	
+	[StructLayout(LayoutKind.Explicit, Size = 8)]
+	public struct TileInfo
+	{
+		[FieldOffset(0)] public byte floorAngle;
+		[FieldOffset(1)] public byte lWallAngle;
+		[FieldOffset(2)] public byte rWallAngle;
+		[FieldOffset(3)] public byte roofAngle;
+		[FieldOffset(4)] public byte flag;
+		// (just some padding, nothing much of note)
+	}
+	
+	// not gonna lie is there ever a single time where you'd use a scope that isn't Stage??
+	// like i'll still keep the enum here, but
+	// genuinely have zero clue what the point of it is :sob:
+	public enum Scope
+	{
+		None,
+		Global,
+		Stage,
+	}
+	
+	public enum InputID
+	{
+		Unassigned = -2,
+		Autoassign = -1,
+		None = 0,
+	}
+	
+	public enum InputSlotID
+	{
+		Any,
+		P1,
+		P2,
+		P3,
+		P4,
+	}
+	
+	public enum InputDeviceType
+	{
+		None,
+		Keyboard,
+		Controller,
+		Unknown,
+		SteamOverlay,
+	}
+
+	public enum InputDeviceID
+	{
+		Keyboard,
+		Xbox,
+		PS4,
+		Saturn,
+		SwitchHandheld,
+		SwitchJoyGrip,
+		SwitchJoyL,
+		SwitchJoyR,
+		SwitchPro,
+	}
+
+	public enum InputDeviceAPI
+	{
+		None,
+		Keyboard,
+		XInput,
+		RawInput,
+		Steam,
+	}
+	
+	public enum Alignment : int
+	{
+		Left,
+		Right,
+		Center,
+	}
+	
+	public enum RotationStyle : byte
+	{
+		None,
+		Full,
+		Snap45,
+		Snap90,
+		Snap180,
+		StaticFrames,
+		
+		Eighths = Snap45,
+		Quarters = Snap90,
+		Halves = Snap180
+	}
+	
+	public enum CollisionMode : byte
+	{
+		Floor,
+		LWall,
+		Roof,
+		RWall,
+	}
+	
+	public enum CollisionSide : byte
+	{
+		None,
+		Top,
+		Left,
+		Right,
+		Bottom,
+	}
+	
+	public enum PrintMode : int
+	{
+		Normal,
+		Popup,
+		Error,
+		Fatal,
+	}
+	
+	// not gonna lie i feel like these are wrong lol
+	// but.. we don't have any dev menu in Origins to check, so we just have to go with what RSDKv5u-Origins says
+	public enum ViewableVarType : byte
+	{
+		Invalid = 8,
+		Bool = 7,
+		UInt8 = 0,
+		UInt16 = 9,
+		UInt32 = 10,
+		Int8 = 11,
+		Int16 = 12,
+		Int32 = 13,
+		
+		// C# type name equivalents
+		Byte = UInt8,
+		SByte = Int8,
+		UShort = UInt16,
+		Short = Int16,
+		UInt = UInt32,
+		Int = Int32
+	}
+	
+	public static class Dev
+	{
+		// I feel like it makes sense to turn mode into a default param.. though, that means shoving it at the end of the param list
+		public static void Print(string message, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintText(mode, message);
+		public static void Print(String* message, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintString(mode, message);
+		public static void Print(string message, uint i, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintUInt32(mode, message, i);
+		public static void Print(string message, int i, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintInt32(mode, message, i);
+		public static void Print(string message, float f, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintFloat(mode, message, f);
+		public static void Print(string message, Vector2 vec, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintVector2(mode, message, vec);
+		public static void Print(string message, Hitbox hitbox, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintHitbox(mode, message, hitbox);
+		
+		// I feel like it also makes sense to have a default of no message.. though, now *this* looks odd too, so..
+		// subject to change, ig we'll see
+		public static void Print(uint i, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintUInt32(mode, "", i);
+		public static void Print(int i, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintInt32(mode, "", i);
+		public static void Print(float f, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintFloat(mode, "", f);
+		public static void Print(Vector2 vec, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintVector2(mode, "", vec);
+		public static void Print(Hitbox hitbox, PrintMode mode = PrintMode.Normal) => RSDKTable->PrintHitbox(mode, "", hitbox);
+		
+		// And.. now after all that, I think having a `Dev.Popup` function is also fair
+		// Sorry about the repeated code, it is what it is..
+		public static void Popup(string message) => Print(message, PrintMode.Popup);
+		public static void Popup(String* message) => Print(message, PrintMode.Popup);
+		public static void Popup(string message, uint i) => Print(message, i, PrintMode.Popup);
+		public static void Popup(string message, int i) => Print(message, i, PrintMode.Popup);
+		public static void Popup(string message, float f) => Print(message, f, PrintMode.Popup);
+		public static void Popup(string message, Vector2 vec) => Print(message, vec, PrintMode.Popup);
+		public static void Popup(string message, Hitbox hitbox) => Print(message, hitbox, PrintMode.Popup);
+		
+		public static void Popup(uint i) => Print(i, PrintMode.Popup);
+		public static void Popup(int i) => Print(i, PrintMode.Popup);
+		public static void Popup(float f) => Print(f, PrintMode.Popup);
+		public static void Popup(Vector2 vec) => Print(vec, PrintMode.Popup);
+		public static void Popup(Hitbox hitbox) => Print(hitbox, PrintMode.Popup);
+		
+		// Okay so I'm kind of tempted to put all this viewable var stuff into one class?
+		// Like, *inside* dev, we would have a public static class ViewableVariables or something like that
+		// From there, we would just have Clear() and Add(), ie
+		// Dev.ViewableVariables.Add("P1 Rings", ref player->rings, 0, 999), or Dev.ViewableVariables.Clear()
+		// i feel like it might be neater, but.. i don't want to overcomplicate things either, do i?
+		
+		public static void ClearViewableVariables() => RSDKTable->ClearViewableVariables();
+		
+		// ViewableVarType.Bool expects bool32, so if the user passes a normal bool then just treat it as a 0/1 byte
+		public static void AddViewableVariable(string name, ref bool value)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.Byte, 0, 1);
+		}
+		
+		public static void AddViewableVariable(string name, ref bool32 value)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.Bool, 0, 1);
+		}
+		
+		public static void AddViewableVariable(string name, ref byte value, int min, int max)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.Byte, min, max);
+		}
+		
+		public static void AddViewableVariable(string name, ref sbyte value, int min, int max)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.SByte, min, max);
+		}
+		
+		public static void AddViewableVariable(string name, ref ushort value, int min, int max)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.UShort, min, max);
+		}
+		
+		public static void AddViewableVariable(string name, ref short value, int min, int max)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.Short, min, max);
+		}
+		
+		public static void AddViewableVariable(string name, ref uint value, int min, int max)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.UInt, min, max);
+		}
+		
+		public static void AddViewableVariable(string name, ref int value, int min, int max)
+		{
+			fixed (void* ptr = &value)
+				RSDKTable->AddViewableVariable(name, ptr, ViewableVarType.Int, min, max);
+		}
+	}
+	
+	public static class Graphics
+	{
+		private static Palette[] _palette = {new(0), new(1), new(2), new(3), new(4), new(5), new(6), new(7)};
+		public static Palette[] palette => _palette;
+		
+		public struct Palette
+		{
+			public byte id;
+			
+			public Palette() => id = 0;
+			public Palette(byte id) => this.id = id;
+			
+			public void Load(string path, ushort disabledRows) => RSDKTable->LoadPalette(id, path, disabledRows);
+			public void SetActive(int startLine, int endLine) => RSDKTable->SetActivePalette(id, startLine, endLine);
+			
+			public void SetPaletteEntry(byte index, Color color) => RSDKTable->SetPaletteEntry(id, index, color);
+			public Color GetPaletteEntry(byte index) => RSDKTable->GetPaletteEntry(id, index);
+			
+			public Color this[byte index]
+			{
+				get => RSDKTable->GetPaletteEntry(id, index);
+				set => RSDKTable->SetPaletteEntry(id, index, value);
+			}
+			
+			public void Rotate(byte startIndex, byte endIndex, bool32 right) => RSDKTable->RotatePalette(id, startIndex, endIndex, right);
+			
+			public void SetLimitedFade(Palette srcBankA, Palette srcBankB, short blendAmount, int startIndex, int endIndex) => SetLimitedFade(srcBankA.id, srcBankB.id, blendAmount, startIndex, endIndex);
+			public void SetLimitedFade(byte srcBankA, byte srcBankB, short blendAmount, int startIndex, int endIndex)
+				=> RSDKTable->SetLimitedFade(id, srcBankA, srcBankB, blendAmount, startIndex, endIndex);
+			
+			public void BlendColors(Color* srcColorsA, Color* srcColorsB, int blendAmount, int startIndex, int count)
+				=> RSDKTable->BlendColors(id, (uint*)srcColorsA, (uint*)srcColorsB, blendAmount, startIndex, count);
+			
+			public void BlendColors(Color[] srcColorsA, Color[] srcColorsB, int blendAmount, int startIndex, int count)
+			{
+				fixed (Color* pClrsA = srcColorsA)
+				fixed (Color* pClrsB = srcColorsB)
+					RSDKTable->BlendColors(id, (uint*)pClrsA, (uint*)pClrsB, blendAmount, startIndex, count);
+			}
+			
+			public void BlendColors(Color[] srcColorsA, Color[] srcColorsB, int blendAmount, int startIndex)
+				=> BlendColors(srcColorsA, srcColorsB, blendAmount, startIndex, srcColorsA.Length);
+			
+			public static void Copy(Palette source, byte srcBankStart, Palette destination, byte destBankStart, byte count) => Copy(source.id, srcBankStart, destination.id, destBankStart, count);
+			public static void Copy(byte sourceBank, byte srcBankStart, byte destinationBank, byte destBankStart, byte count)
+				=> RSDKTable->CopyPalette(sourceBank, srcBankStart, destinationBank, destBankStart, count);
+			
+			public static void SetTintLookupTable(ushort* lookupTable) => RSDKTable->SetTintLookupTable(lookupTable);
+			public static void SetPaletteMask(Color maskColor) => RSDKTable->SetPaletteMask(maskColor);
+		}
+		
+		public static void SetClipBounds(byte screenID, int x1, int y1, int x2, int y2) => RSDKTable->SetClipBounds(screenID, x1, y1, x2, y2);
+		public static void ResetClipBounds(byte screenID) => RSDKTable->SetClipBounds(screenID, 0, 0, screenInfo[screenID].size.x, screenInfo[screenID].size.y);
+		
+		public static void ClearCameras() => RSDKTable->ClearCameras();
+		
+		public static void AddCamera(Vector2 targetPos, int offsetX, int offsetY, bool32 worldRelative) => AddCamera(&targetPos, offsetX, offsetY, worldRelative);
+		public static void AddCamera(Vector2* targetPos, int offsetX, int offsetY, bool32 worldRelative) => RSDKTable->AddCamera(targetPos, offsetX, offsetY, worldRelative);
+		
+		
+		public static void DrawRect(int x, int y, int width, int height, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawRect(x, y, width, height, color, alpha, (int)inkEffect, screenRelative);
+		
+		public static void DrawRect(Vector2 pos, int width, int height, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawRect(pos.x, pos.y, width, height, color, alpha, (int)inkEffect, screenRelative);
+		
+		public static void DrawRect(Vector2 pos, Vector2 size, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawRect(pos.x, pos.y, size.x, size.y, color, alpha, (int)inkEffect, screenRelative);
+		
+		
+		public static void DrawLine(int x1, int y1, int x2, int y2, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawLine(x1, y1, x2, y2, color, alpha, (int)inkEffect, screenRelative);
+		
+		public static void DrawLine(Vector2 p1, Vector2 p2, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawLine(p1.x, p1.y, p2.x, p2.y, color, alpha, (int)inkEffect, screenRelative);
+		
+		
+		public static void DrawCircle(int x, int y, int radius, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawCircle(x, y, radius, color, alpha, (int)inkEffect, screenRelative);
+		
+		public static void DrawCircle(Vector2 pos, int radius, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawCircle(pos.x, pos.y, radius, color, alpha, (int)inkEffect, screenRelative);
+		
+		
+		public static void DrawCircleOutline(int x, int y, int innerRadius, int outerRadius, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawCircleOutline(x, y, innerRadius, outerRadius, color, alpha, (int)inkEffect, screenRelative);
+		
+		public static void DrawCircleOutline(Vector2 pos, int innerRadius, int outerRadius, Color color, int alpha, InkEffect inkEffect = InkEffect.None, bool32 screenRelative = default)
+			=> RSDKTable->DrawCircleOutline(pos.x, pos.y, innerRadius, outerRadius, color, alpha, (int)inkEffect, screenRelative);
+		
+		public static void DrawFace(Vector2* vertices, int vertCount, int r, int g, int b, int alpha, InkEffect inkEffect = InkEffect.None)
+			=> RSDKTable->DrawFace(vertices, vertCount, r, g, b, alpha, (int)inkEffect);
+		
+		
+		public static void DrawFace(Vector2* vertices, int vertCount, Color color, InkEffect inkEffect = InkEffect.None)
+			=> RSDKTable->DrawFace(vertices, vertCount, color.r, color.g, color.b, color.a, (int)inkEffect);
+		
+		public static void DrawFace(Vector2[] vertices, int r, int g, int b, int alpha, InkEffect inkEffect = InkEffect.None)
+		{
+			fixed (Vector2* verts = vertices)
+				DrawFace(verts, vertices.Length, r, g, b, alpha, inkEffect);
+		}
+		
+		public static void DrawFace(Vector2[] vertices, Color color, InkEffect inkEffect = InkEffect.None) => DrawFace(vertices, color.a, color.g, color.b, color.a, inkEffect);
+		
+		public static void DrawBlendedFace(Vector2[] vertices, Color[] vertColors, int alpha, InkEffect inkEffect = InkEffect.None)
+		{
+			fixed (Vector2* verts = vertices)
+			fixed (Color* colors = vertColors)
+				DrawBlendedFace(verts, colors, vertices.Length, alpha, inkEffect);
+		}
+		
+		public static void DrawBlendedFace(Vector2* vertices, Color* vertColors, int vertCount, int alpha, InkEffect inkEffect = InkEffect.None)
+			=> RSDKTable->DrawBlendedFace(vertices, (uint*)vertColors, vertCount, alpha, (int)inkEffect);
+		
+		
+		public static void DrawDeformedSprite(SpriteSheet sheetID, InkEffect inkEffect, int alpha)
+			=> RSDKTable->DrawDeformedSprite(sheetID.id, (int)inkEffect, alpha);
+		
+		public static void DrawTile(Tile* tiles, int countX, int countY, Vector2* position, Vector2* offset, bool32 screenRelative = default)
+			=> RSDKTable->DrawTile((ushort*)tiles, countX, countY, position, offset, screenRelative);
+		
+		public static void CopyTile(ushort dest, ushort src, ushort count = 1)
+			=> RSDKTable->CopyTile(dest, src, count);
+		
+		public static void DrawAniTiles(SpriteSheet sheetID, ushort tileIndex, ushort srcX, ushort srcY, ushort width, ushort height)
+			=> RSDKTable->DrawAniTiles(sheetID.id, tileIndex, srcX, srcY, width, height);
+		
+		public static void FillScreen(Color color, int alphaR, int alphaG, int alphaB)
+			=> RSDKTable->FillScreen(color, alphaR, alphaG, alphaB);
+	}
+	
+	// Okay, so.. how do you think we should do this one?
+	public static class NotifyCallback
+	{
+		// Should we give each individual callback its own function?
+		// ie..
+		public static void DeathEvent() => RSDKTable->NotifyCallback((int)ID.NOTIFY_DEATH_EVENT, 0, 0, 0);
+		
+		// Or.. should we just have a giant enum list instead, and make the user do it that way?
+		// if we do that, ig we should bump NotifyCallback up one in scope, otherwise we'll have `NotifyCallback.Callback(NOTIFY_WHATEVER)`
+		public static void Callback(ID id, int param1 = 0, int param2 = 0, int param3 = 0)
+			=> RSDKTable->NotifyCallback((int)id, param1, param2, param3);
+		
+		public enum ID
+		{
+			NOTIFY_DEATH_EVENT         = 0x80,
+			NOTIFY_TOUCH_SIGNPOST      = 0x81,
+			NOTIFY_HUD_ENABLE          = 0x82,
+			NOTIFY_ADD_COIN            = 0x83,
+			NOTIFY_KILL_ENEMY          = 0x84,
+			NOTIFY_SAVESLOT_SELECT     = 0x85,
+			NOTIFY_FUTURE_PAST         = 0x86,
+			NOTIFY_GOTO_FUTURE_PAST    = 0x87,
+			NOTIFY_BOSS_END            = 0x88,
+			NOTIFY_SPECIAL_END         = 0x89,
+			NOTIFY_DEBUGPRINT          = 0x8A,
+			NOTIFY_KILL_BOSS           = 0x8B,
+			NOTIFY_TOUCH_EMERALD       = 0x8C,
+			NOTIFY_STATS_ENEMY         = 0x8D,
+			NOTIFY_STATS_CHARA_ACTION  = 0x8E,
+			NOTIFY_STATS_RING          = 0x8F,
+			NOTIFY_STATS_MOVIE         = 0x90,
+			NOTIFY_STATS_PARAM_1       = 0x91,
+			NOTIFY_STATS_PARAM_2       = 0x92,
+			NOTIFY_CHARACTER_SELECT    = 0x93,
+			NOTIFY_SPECIAL_RETRY       = 0x94,
+			NOTIFY_TOUCH_CHECKPOINT    = 0x95,
+			NOTIFY_ACT_FINISH          = 0x96,
+			NOTIFY_1P_VS_SELECT        = 0x97,
+			NOTIFY_CONTROLLER_SUPPORT  = 0x98,
+			NOTIFY_STAGE_RETRY         = 0x99,
+			NOTIFY_SOUND_TRACK         = 0x9A,
+			NOTIFY_GOOD_ENDING         = 0x9B,
+			NOTIFY_BACK_TO_MAINMENU    = 0x9C,
+			NOTIFY_LEVEL_SELECT_MENU   = 0x9D,
+			NOTIFY_PLAYER_SET          = 0x9E,
+			NOTIFY_EXTRAS_MODE         = 0x9F,
+			NOTIFY_SPIN_DASH_TYPE      = 0xA0,
+			NOTIFY_TIME_OVER           = 0xA1,
+			NOTIFY_TIMEATTACK_MODE     = 0xA2,
+			NOTIFY_STATS_BREAK_OBJECT  = 0xA3,
+			NOTIFY_STATS_SAVE_FUTURE   = 0xA4,
+			NOTIFY_STATS_CHARA_ACTION2 = 0xA5,
+
+			NOTIFY_1000                = 1000,
+			NOTIFY_1001                = 1001,
+			NOTIFY_1002                = 1002,
+			NOTIFY_PLAYER_SAVED_VALUES = 1003,
+			NOTIFY_1004                = 1004,
+			NOTIFY_1005                = 1005,
+			NOTIFY_TITLECARD_INIT      = 1006,
+			NOTIFY_1007                = 1007,
+		}
+	}
+	
+	public static class Managed
+	{
+		// Not only here to make sure repeated calls to the same delegate return the same pointer, but
+		// Also needs to be here to keep said pointer deleagtes alive (or else they'll get GC'd eventually and cause a crash)
+		private static readonly Dictionary<Delegate, IntPtr> _cache = new();
+
+		public delegate void TTakesVoidPtr(void* data);
+		public static IntPtr GetFunctionPtr(TTakesVoidPtr del) => GetFunctionPtr<TTakesVoidPtr>(del);
+		
+		// Takes in a Delegate, and returns an IntPtr that can be used to call it on the C++ side
+		// Used for Object Registration, setting StateMachineCPPs to C# functions, etc
+		public static IntPtr GetFunctionPtr<T>(T del) where T : Delegate
+		{
+			if (_cache.TryGetValue(del, out var ptr))
+				return ptr;
+
+			ptr = Marshal.GetFunctionPointerForDelegate<T>(del);
+			_cache[del] = ptr;
+			Console.WriteLine($"func {del.Method.Name}: 0x{(long)ptr:X}");
+			return ptr;
+		}
+	}
+	
+	// Modified VFUNCTION_PTR, made to call from a normal function table instead of a vftable, as well as calling the function directly instead of returning a delegate
+	// Name is a work in progress, FUNCTION_PTR is already taken so we'll just go with RSDKFUNCTION_PTR for now, even if it's not really RSDK-specific..
+	// DECL_ARGS is the inputs with their types (ie (byte bankID, byte index)), while CALL_ARGS is the arguments without their types (ie (bankID, index))
+	// Not ideal, but there's just no way around it unless we want function calls to look like ie RSDKTable->GetSfx()(path), where the user provides the arguments themselves..
+	//   but that just looks weird and is most certainly going to confuse users so let's avoid that
+	#define RSDKFUNCTION_PTR(in_thisType, in_functionIndex, in_returnType, in_functionName, DECL_ARGS, CALL_ARGS) \
+		[UnmanagedFunctionPointer(CallingConvention.StdCall)] \
+		public delegate in_returnType T##in_functionName DECL_ARGS; \
+		public T##in_functionName Get##in_functionName() \
+		{ \
+			fixed (in_thisType* pThis = &this) \
+				return Marshal.GetDelegateForFunctionPointer<T##in_functionName>((IntPtr)((nint*)pThis)[in_functionIndex]); \
+		} \
+		\
+		public in_returnType in_functionName DECL_ARGS => Get##in_functionName() CALL_ARGS;
+	
+	public struct RSDKFunctionTable
+	{
+		// Basics
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  0, void, RegisterGlobalVariables, (IntPtr globals, int size, IntPtr initCB), (globals, size, initCB))
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  1, void, RegisterObject, (void** staticVars, string name, uint entityClassSize, uint staticClassSize, IntPtr update, IntPtr lateUpdate, IntPtr staticUpdate, IntPtr draw, IntPtr create, IntPtr stageLoad, IntPtr editorLoad, IntPtr editorDraw, IntPtr serialize, IntPtr staticLoad), (staticVars, name, entityClassSize, staticClassSize, update, lateUpdate, staticUpdate, draw, create, stageLoad, editorLoad, editorDraw, serialize, staticLoad))
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  2, void, RegisterStaticVariables, (void** varClass, string name, uint classSize), (varClass, name, classSize))
+		
+		// Entities & Objects
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  3, bool32, GetActiveEntities, (ushort group, void** entity), (group, entity))
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  4, bool32, GetAllEntities, (ushort classID, void** entity), (classID, entity))
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  5, void, BreakForeachLoop, (), ())
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  6, void, SetEditableVar, (byte type, string name, byte classID, int offset), (type, name, classID, offset))
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  7, void*, GetEntity, (ushort slot), (slot))
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  8, int, GetEntitySlot, (void* entity), (entity))
+		RSDKFUNCTION_PTR(RSDKFunctionTable,  9, int, GetEntityCount, (ushort classID, bool32 isActive), (classID, isActive))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 10, int, GetDrawListRefSlot, (byte drawGroup, ushort listPos), (drawGroup, listPos))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 11, void*, GetDrawListRef, (byte drawGroup, ushort listPos), (drawGroup, listPos))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 12, void, ResetEntity, (void* entity, ushort classID, void* data), (entity, classID, data))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 13, void, ResetEntitySlot, (ushort slot, ushort classID, void* data), (slot, classID, data))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 14, void*, CreateEntity, (ushort classID, void* data, int x, int y), (classID, data, x, y))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 15, void, CopyEntity, (void* destEntity, void* srcEntity, bool32 clearSrcEntity), (destEntity, srcEntity, clearSrcEntity))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 16, bool32, CheckOnScreen, (void* entity, Vector2* range), (entity, range))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 17, bool32, CheckPosOnScreen, (Vector2* position, Vector2* range), (position, range))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 18, void, AddDrawListRef, (byte drawGroup, ushort entitySlot), (drawGroup, entitySlot))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 19, void, SwapDrawListEntries, (byte drawGroup, ushort slot1, ushort slot2, ushort count), (drawGroup, slot1, slot2, count))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 20, void, SetDrawGroupProperties, (byte drawGroup, bool32 sorted, void* hookCB), (drawGroup, sorted, hookCB))
+		
+		// Scene Management
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 21, void, SetScene, (string categoryName, string sceneName), (categoryName, sceneName))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 22, void, SetEngineState, (byte state), (state))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 23, void, ForceHardReset, (bool32 shouldHardReset), (shouldHardReset))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 24, bool32, CheckValidScene, (), ())
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 25, bool32, CheckSceneFolder, (string folderName), (folderName))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 26, void, LoadScene, (), ())
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 27, int, FindObject, (string name), (name))
+		
+		// Cameras
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 28, void, ClearCameras, (), ())
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 29, void, AddCamera, (Vector2* targetPos, int offsetX, int offsetY, bool32 worldRelative), (targetPos, offsetX, offsetY, worldRelative))
+		
+		// Window/Video Settings
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 30, int, GetVideoSetting, (int id), (id))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 31, void, SetVideoSetting, (int id, int value), (id, value))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 32, void, UpdateWindow, (), ())
+		
+		// Math
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 33, int, Sin1024, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 34, int, Cos1024, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 35, int, Tan1024, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 36, int, ASin1024, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 37, int, ACos1024, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 38, int, Sin512, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 39, int, Cos512, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 40, int, Tan512, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 41, int, ASin512, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 42, int, ACos512, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 43, int, Sin256, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 44, int, Cos256, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 45, int, Tan256, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 46, int, ASin256, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 47, int, ACos256, (int angle), (angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 48, int, Rand, (int min, int max), (min, max))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 49, int, RandSeeded, (int min, int max, int* seed), (min, max, seed))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 50, void, SetRandSeed, (int seed), (seed))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 51, byte, ATan2, (int x, int y), (x, y))
+		
+		// Matrices
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 52, void, SetIdentityMatrix, (Matrix* matrix), (matrix))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 53, void, MatrixMultiply, (Matrix* dest, Matrix* matrixA, Matrix* matrixB), (dest, matrixA, matrixB))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 54, void, MatrixTranslateXYZ, (Matrix* matrix, int x, int y, int z, bool32 setIdentity), (matrix, x, y, z, setIdentity))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 55, void, MatrixScaleXYZ, (Matrix* matrix, int x, int y, int z), (matrix, x, y, z))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 56, void, MatrixRotateX, (Matrix* matrix, int angle), (matrix, angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 57, void, MatrixRotateY, (Matrix* matrix, int angle), (matrix, angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 58, void, MatrixRotateZ, (Matrix* matrix, int angle), (matrix, angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 59, void, MatrixRotateXYZ, (Matrix* matrix, int x, int y, int z), (matrix, x, y, z))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 60, void, MatrixInverse, (Matrix* dest, Matrix* matrix), (dest, matrix))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 61, void, MatrixCopy, (Matrix* matDest, Matrix* matSrc), (matDest, matSrc))
+		
+		// Strings
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 62, void, InitString, (String* s, string text, uint textLength), (s, text, textLength))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 63, void, CopyString, (String* dst, String* src), (dst, src))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 64, void, SetString, (String* s, string text), (s, text))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 65, void, AppendString, (String* s, String* appendString), (s, appendString))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 66, void, AppendText, (String* s, string appendText), (s, appendText))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 67, void, LoadStringList, (String* stringList, string filePath, uint charSize), (stringList, filePath, charSize))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 68, bool32, SplitStringList, (String* splitStrings, String* stringList, int startStringID, int stringCount), (splitStrings, stringList, startStringID, stringCount))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 69, void, GetCString, (char* destChars, String* s), (destChars, s))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 70, bool32, CompareStrings, (String* string1, String* string2, bool32 exactMatch), (string1, string2, exactMatch))
+		
+		// Screens & Displays
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 71, void, GetDisplayInfo, (int* displayID, int* width, int* height, int* refreshRate, char* text), (displayID, width, height, refreshRate, text))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 72, void, GetWindowSize, (int* width, int* height), (width, height))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 73, int, SetScreenSize, (byte screenID, ushort width, ushort height), (screenID, width, height))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 74, void, SetClipBounds, (byte screenID, int x1, int y1, int x2, int y2), (screenID, x1, y1, x2, y2))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 75, void, SetScreenVertices, (byte startVert2P_S1, byte startVert2P_S2, byte startVert3P_S1, byte startVert3P_S2, byte startVert3P_S3), (startVert2P_S1, startVert2P_S2, startVert3P_S1, startVert3P_S2, startVert3P_S3))
+		
+		// Spritesheets
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 76, ushort, LoadSpriteSheet, (string filePath, byte scope), (filePath, scope))
+		
+		// Palettes & Colors
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 77, void, SetTintLookupTable, (ushort* lookupTable), (lookupTable))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 78, void, SetPaletteMask, (uint maskColor), (maskColor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 79, void, SetPaletteEntry, (byte bankID, byte index, uint color), (bankID, index, color))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 80, uint, GetPaletteEntry, (byte bankID, byte index), (bankID, index))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 81, void, SetActivePalette, (byte newActiveBank, int startLine, int endLine), (newActiveBank, startLine, endLine))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 82, void, CopyPalette, (byte sourceBank, byte srcBankStart, byte destinationBank, byte destBankStart, byte count), (sourceBank, srcBankStart, destinationBank, destBankStart, count))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 83, void, LoadPalette, (byte bankID, string path, ushort disabledRows), (bankID, path, disabledRows))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 84, void, RotatePalette, (byte bankID, byte startIndex, byte endIndex, bool32 right), (bankID, startIndex, endIndex, right))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 85, void, SetLimitedFade, (byte destBankID, byte srcBankA, byte srcBankB, short blendAmount, int startIndex, int endIndex), (destBankID, srcBankA, srcBankB, blendAmount, startIndex, endIndex))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 86, void, BlendColors, (byte destBankID, uint* srcColorsA, uint* srcColorsB, int blendAmount, int startIndex, int count), (destBankID, srcColorsA, srcColorsB, blendAmount, startIndex, count))
+		
+		// Drawing
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 87, void, DrawRect, (int x, int y, int width, int height, uint color, int alpha, int inkEffect, bool32 screenRelative), (x, y, width, height, color, alpha, inkEffect, screenRelative))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 88, void, DrawLine, (int x1, int y1, int x2, int y2, uint color, int alpha, int inkEffect, bool32 screenRelative), (x1, y1, x2, y2, color, alpha, inkEffect, screenRelative))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 89, void, DrawCircle, (int x, int y, int radius, uint color, int alpha, int inkEffect, bool32 screenRelative), (x, y, radius, color, alpha, inkEffect, screenRelative))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 90, void, DrawCircleOutline, (int x, int y, int innerRadius, int outerRadius, uint color, int alpha, int inkEffect, bool32 screenRelative), (x, y, innerRadius, outerRadius, color, alpha, inkEffect, screenRelative))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 91, void, DrawFace, (Vector2* vertices, int vertCount, int r, int g, int b, int alpha, int inkEffect), (vertices, vertCount, r, g, b, alpha, inkEffect))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 92, void, DrawBlendedFace, (Vector2* vertices, uint *vertColors, int vertCount, int alpha, int inkEffect), (vertices, vertColors, vertCount, alpha, inkEffect))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 93, void, DrawSprite, (Animator* animator, Vector2* position, bool32 screenRelative), (animator, position, screenRelative))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 94, void, DrawDeformedSprite, (ushort sheetID, int inkEffect, int alpha), (sheetID, inkEffect, alpha))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 95, void, DrawText, (Animator* animator, Vector2* position, String* s, int endFrame, int textLength, int align, int spacing, void* unused, Vector2* charOffsets, bool32 screenRelative), (animator, position, s, endFrame, textLength, align, spacing, unused, charOffsets, screenRelative))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 96, void, DrawTile, (ushort* tiles, int countX, int countY, Vector2* position, Vector2* offset, bool32 screenRelative), (tiles, countX, countY, position, offset, screenRelative))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 97, void, CopyTile, (ushort dest, ushort src, ushort count), (dest, src, count))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 98, void, DrawAniTiles, (ushort sheetID, ushort tileIndex, ushort srcX, ushort srcY, ushort width, ushort height), (sheetID, tileIndex, srcX, srcY, width, height))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 99, void, DrawDynamicAniTiles, (Animator* animator, ushort tileIndex), (animator, tileIndex))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 100, void, FillScreen, (uint color, int alphaR, int alphaG, int alphaB), (color, alphaR, alphaG, alphaB))
+		
+		// Meshes & 3D Scenes
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 101, ushort, LoadMesh, (string filename, byte scope), (filename, scope))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 102, ushort, Create3DScene, (string identifier, ushort faceCount, byte scope), (identifier, faceCount, scope))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 103, void, Prepare3DScene, (ushort sceneIndex), (sceneIndex))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 104, void, SetDiffuseColor, (ushort sceneIndex, byte x, byte y, byte z), (sceneIndex, x, y, z))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 105, void, SetDiffuseIntensity, (ushort sceneIndex, byte x, byte y, byte z), (sceneIndex, x, y, z))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 106, void, SetSpecularIntensity, (ushort sceneIndex, byte x, byte y, byte z), (sceneIndex, x, y, z))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 107, void, AddModelTo3DScene, (ushort modelFrames, ushort sceneIndex, byte drawMode, Matrix* matWorld, Matrix* matView, uint color), (modelFrames, sceneIndex, drawMode, matWorld, matView, color))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 108, void, SetModelAnimation, (ushort modelFrames, Animator* animator, short speed, byte loopIndex, bool32 forceApply, short frameID), (modelFrames, animator, speed, loopIndex, forceApply, frameID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 109, void, AddMeshFrameTo3DScene, (ushort modelFrames, ushort sceneIndex, Animator* animator, byte drawMode, Matrix* matWorld, Matrix* matView, uint color), (modelFrames, sceneIndex, animator, drawMode, matWorld, matView, color))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 110, void, Draw3DScene, (ushort modelIndex), (modelIndex))
+		
+		// Sprite Animations & Frames
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 111, ushort, LoadSpriteAnimation, (string filePath, byte scope), (filePath, scope))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 112, ushort, CreateSpriteAnimation, (string filePath, uint frameCount, uint listCount, byte scope), (filePath, frameCount, listCount, scope))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 113, void, SetSpriteAnimation, (ushort aniFrames, ushort listID, Animator* animator, bool32 forceApply, int frameID), (aniFrames, listID, animator, forceApply, frameID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 114, void, EditSpriteAnimation, (ushort aniFrames, ushort listID, string name, int frameOffset, ushort frameCount, short speed, byte loopIndex, RotationStyle rotationStyle), (aniFrames, listID, name, frameOffset, frameCount, speed, loopIndex, rotationStyle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 115, void, SetSpriteString, (ushort aniFrames, ushort listID, String* s), (aniFrames, listID, s))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 116, ushort, FindSpriteAnimation, (ushort aniFrames, string name), (aniFrames, name))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 117, SpriteFrame*, GetFrame, (ushort aniFrames, ushort listID, int frameID), (aniFrames, listID, frameID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 118, Hitbox*, GetHitbox, (Animator* animator, byte hitboxID), (animator, hitboxID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 119, ushort, GetFrameID, (Animator* animator), (animator))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 120, int, GetStringWidth, (ushort aniFrames, ushort listID, String* s, int startIndex, int length, int spacing), (aniFrames, listID, s, startIndex, length, spacing))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 121, void, ProcessAnimation, (Animator* animator), (animator))
+		
+		// Tile Layers
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 122, ushort, GetTileLayerID, (string name), (name))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 123, TileLayer*, GetTileLayer, (ushort layerID), (layerID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 124, void, GetLayerSize, (ushort layer, Vector2* size, bool32 usePixelUnits), (layer, size, usePixelUnits))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 125, ushort, GetTile, (ushort layer, int x, int y), (layer, x, y))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 126, void, SetTile, (ushort layer, int x, int y, ushort tile), (layer, x, y, tile))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 127, void, CopyTileLayer, (ushort dstLayerID, int dstStartX, int srtStartY, ushort srcLayerID, int srcStartX, int srcStartY, int countX, int countY), (dstLayerID, dstStartX, srtStartY, srcLayerID, srcStartX, srcStartY, countX, countY))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 128, void, ProcessParallax, (TileLayer* tilelayer), (tilelayer))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 129, ScanlineInfo*, GetScanlines, (), ())
+		
+		// Object & Tile Collisions
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 130, bool32, CheckObjectCollisionTouchBox, (void* thisEntity, Hitbox* thisHitbox, void* otherEntity, Hitbox* otherHitbox), (thisEntity, thisHitbox, otherEntity, otherHitbox))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 131, bool32, CheckObjectCollisionTouchCircle, (void* thisEntity, int thisRadius, void* otherEntity, int otherRadius), (thisEntity, thisRadius, otherEntity, otherRadius))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 132, byte, CheckObjectCollisionBox, (void* thisEntity, Hitbox* thisHitbox, void* otherEntity, Hitbox* otherHitbox, bool32 setPos), (thisEntity, thisHitbox, otherEntity, otherHitbox, setPos))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 133, bool32, CheckObjectCollisionPlatform, (void* thisEntity, Hitbox* thisHitbox, void* otherEntity, Hitbox* otherHitbox, bool32 setPos), (thisEntity, thisHitbox, otherEntity, otherHitbox, setPos))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 134, bool32, ObjectTileCollision, (void* entity, ushort collisionLayers, CollisionMode collisionMode, byte collisionPlane, int xOffset, int yOffset, bool32 setPos), (entity, collisionLayers, collisionMode, collisionPlane, xOffset, yOffset, setPos))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 135, bool32, ObjectTileGrip, (void* entity, ushort collisionLayers, CollisionMode collisionMode, byte collisionPlane, int xOffset, int yOffset, int tolerance), (entity, collisionLayers, collisionMode, collisionPlane, xOffset, yOffset, tolerance))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 136, void, ProcessObjectMovement, (void* entity, Hitbox* outer, Hitbox* inner), (entity, outer, inner))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 137, void, SetupCollisionConfig, (byte minDistance, byte lowTolerance, byte highTolerance, byte floorAngleTolerance, byte wallAngleTolerance, byte roofAngleTolerance), (minDistance, lowTolerance, highTolerance, floorAngleTolerance, wallAngleTolerance, roofAngleTolerance))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 138, void, SetPathGripSensors, (CollisionSensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 139, void, FindFloorPosition, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 140, void, FindLWallPosition, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 141, void, FindRoofPosition, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 142, void, FindRWallPosition, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 143, void, FloorCollision, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 144, void, LWallCollision, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 145, void, RoofCollision, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 146, void, RWallCollision, (CollisionSensor.Sensor* sensor), (sensor))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 147, int, GetTileAngle, (ushort tile, byte cPlane, byte cMode), (tile, cPlane, cMode))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 148, void, SetTileAngle, (ushort tile, byte cPlane, byte cMode, byte angle), (tile, cPlane, cMode, angle))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 149, byte, GetTileFlags, (ushort tile, byte cPlane), (tile, cPlane))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 150, void, SetTileFlags, (ushort tile, byte cPlane, byte flag), (tile, cPlane, flag))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 151, void, CopyCollisionMask, (ushort dst, ushort src, byte cPlane, byte cMode), (dst, src, cPlane, cMode))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 152, void, GetCollisionInfo, (CollisionMask** masks, TileInfo** tileinfo), (masks, tileinfo))
+		
+		// Audio
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 153, ushort, GetSfx, (string path), (path))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 154, int, PlaySfx, (ushort sfx, int loopPoint, int priority), (sfx, loopPoint, priority))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 155, void, StopSfx, (ushort sfx), (sfx))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 156, int, PlayStream, (string filename, uint channel, uint startPos, uint loopPoint, bool32 loadASync), (filename, channel, startPos, loopPoint, loadASync))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 157, void, SetChannelAttributes, (byte channel, float volume, float pan, float speed), (channel, volume, pan, speed))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 158, void, StopChannel, (uint channel), (channel))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 159, void, PauseChannel, (uint channel), (channel))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 160, void, ResumeChannel, (uint channel), (channel))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 161, bool32, IsSfxPlaying, (ushort sfx), (sfx))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 162, bool32, ChannelActive, (uint channel), (channel))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 163, uint, GetChannelPos, (uint channel), (channel))
+		
+		// Videos & "HD Images"
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 164, bool32, LoadVideo, (string filename, double startDelay, void* skipCB), (filename, startDelay, skipCB))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 165, bool32, LoadImage, (string filename, double displayLength, double fadeSpeed, void* skipCB), (filename, displayLength, fadeSpeed, skipCB))
+		
+		// Input
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 166, uint, GetInputDeviceID, (byte inputSlot), (inputSlot))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 167, uint, GetFilteredInputDeviceID, (bool32 confirmOnly, bool32 unassignedOnly, uint maxInactiveTimer), (confirmOnly, unassignedOnly, maxInactiveTimer))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 168, int, GetInputDeviceType, (int deviceID), (deviceID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 169, bool32, IsInputDeviceAssigned, (uint deviceID), (deviceID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 170, int, GetInputDeviceUnknown, (uint deviceID), (deviceID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 171, int, InputDeviceUnknown1, (int deviceID, int unknown1, int unknown2), (deviceID, unknown1, unknown2))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 172, int, InputDeviceUnknown2, (int deviceID, int unknown1, int unknown2), (deviceID, unknown1, unknown2))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 173, int, GetInputSlotUnknown, (byte inputSlot), (inputSlot))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 174, int, InputSlotUnknown1, (byte inputSlot, int unknown1, int unknown2), (inputSlot, unknown1, unknown2))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 175, int, InputSlotUnknown2, (byte inputSlot, int unknown1, int unknown2), (inputSlot, unknown1, unknown2))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 176, void, AssignInputSlotToDevice, (byte inputSlot, uint deviceID), (inputSlot, deviceID))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 177, bool32, IsInputSlotAssigned, (byte inputSlot), (inputSlot))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 178, void, ResetInputSlotAssignments, (), ())
+		
+		// User File Management
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 179, bool32, LoadUserFile, (string fileName, void* buffer, uint size), (fileName, buffer, size))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 180, bool32, SaveUserFile, (string fileName, void* buffer, uint size), (fileName, buffer, size))
+		
+		// Printing (Rev02)
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 181, void, PrintLog, (PrintMode mode, string message), (mode, message))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 182, void, PrintText, (PrintMode mode, string message), (mode, message))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 183, void, PrintString, (PrintMode mode, String* message), (mode, message))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 184, void, PrintUInt32, (PrintMode mode, string message, uint i), (mode, message, i))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 185, void, PrintInt32, (PrintMode mode, string message, int i), (mode, message, i))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 186, void, PrintFloat, (PrintMode mode, string message, float f), (mode, message, f))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 187, void, PrintVector2, (PrintMode mode, string message, Vector2 vec), (mode, message, vec))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 188, void, PrintHitbox, (PrintMode mode, string message, Hitbox hitbox), (mode, message, hitbox))
+		
+		// Editor
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 189, void, SetActiveVariable, (int classID, string name), (classID, name))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 190, void, AddVarEnumValue, (string name), (name))
+		
+		// Debugging
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 191, void, ClearViewableVariables, (), ())
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 192, void, AddViewableVariable, (string name, void* value, ViewableVarType type, int min, int max), (name, value, type, min, max))
+		
+		// Origins Extras
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 193, void, NotifyCallback, (int callbackID, int param1, int param2, int param3), (callbackID, param1, param2, param3))
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 194, void, SetGameFinished, (), ())
+		RSDKFUNCTION_PTR(RSDKFunctionTable, 195, void, StopAllSfx, (), ())
+	}
+	
+	public struct APIFunctionTable
+	{
+		// empty lol
+	}
+	
+	public struct HedgehogTable
+	{
+		// idk tbh, sorry..
+	}
+	
+	/*
+	RSDKTable - 0x142E70150
+	gameInfo - 0x142E70158
+	SKUInfo - 0x142E70160
+	globals (pointer to pointer) - 0x142E70168
+	globalVariablesSize - 0x142E70170
+	initGlobalVars - 0x142E70178
+	hedgehogLink - 0x142E70180
+	sceneInfo - 0x142E70188
+	screenInfo - 0x142E70190
+	controllerInfo - 0x142E70198
+	stickL - 0x142E701A0
+	stickR - 0x142E701A8
+	triggerL - 0x142E701B0
+	triggerR - 0x142E701B8
+	touchInfo - 0x142E701C0
+	unknownInfo - 0x142E701C8
+	*/
+	
+	// btw there's no API Table sorry lol
+	[StructLayout(LayoutKind.Explicit, Size = 0x80)]
+	public struct EngineInfo
+	{
+		[FieldOffset(0x00)] public RSDKFunctionTable* RSDKTable;
+		[FieldOffset(0x08)] public GameInfo* gameInfo;
+		[FieldOffset(0x10)] public SKUInfo* SKU;
+		[FieldOffset(0x18)] public void** globals;
+		[FieldOffset(0x20)] public uint globalVarsSize;
+		[FieldOffset(0x28)] public void* initGlobalVars; // (function callback)
+		[FieldOffset(0x30)] public HedgehogTable* hedgehogLink;
+		[FieldOffset(0x38)] public SceneInfo* sceneInfo;
+		[FieldOffset(0x40)] public ScreenInfo* screenInfo;
+		[FieldOffset(0x48)] public ControllerState* controllerInfo;
+		[FieldOffset(0x50)] public AnalogState* stickInfoL;
+		[FieldOffset(0x58)] public AnalogState* stickInfoR;
+		[FieldOffset(0x60)] public TriggerState* triggerInfoL;
+		[FieldOffset(0x68)] public TriggerState* triggerInfoR;
+		[FieldOffset(0x70)] public TouchInfo* touchInfo;
+		[FieldOffset(0x78)] public UnknownInfo* unknownInfo;
+		// (object registration list is right here, it *might* be part of the struct but it's cleaner to keep it separate imo)
+	}
+	
+	private static EngineInfo* engineInfo;
+	
+	public static RSDKFunctionTable* RSDKTable => engineInfo->RSDKTable;
+	//public static APIFunctionTable* APITable => EngineAPI.APITable; // Not implimented in Origins
+	public static GameInfo* gameInfo => engineInfo->gameInfo;
+	public static SKUInfo* SKU => engineInfo->SKU;
+	public static void** globals => engineInfo->globals;
+	public static SceneInfo* sceneInfo => engineInfo->sceneInfo;
+	public static ControllerState* controllerInfo => engineInfo->controllerInfo;
+	public static AnalogState* stickInfoL => engineInfo->stickInfoL;
+	public static AnalogState* stickInfoR => engineInfo->stickInfoR;
+	public static TriggerState* triggerInfoL => engineInfo->triggerInfoL;
+	public static TriggerState* triggerInfoR => engineInfo->triggerInfoR;
+	public static TouchInfo* touchInfo => engineInfo->touchInfo;
+	public static UnknownInfo* unknownInfo => engineInfo->unknownInfo;
+	public static ScreenInfo* screenInfo => engineInfo->screenInfo;
+	
+	private static int* objectRegistrationListCount;
+	private static ObjectRegistration* objectRegistrationList;
+	
+	[StructLayout(LayoutKind.Explicit, Size = 0x70)]
+	public struct ObjectRegistration
+	{
+		[FieldOffset(0x00)] public Helpers.UnmanagedString name;
+		// 8 bytes of padding, it seems..
+		[FieldOffset(0x10)] public IntPtr update;
+		[FieldOffset(0x18)] public IntPtr lateUpdate;
+		[FieldOffset(0x20)] public IntPtr staticUpdate;
+		[FieldOffset(0x28)] public IntPtr draw;
+		[FieldOffset(0x30)] public IntPtr create;
+		[FieldOffset(0x38)] public IntPtr stageLoad;
+		[FieldOffset(0x40)] public IntPtr editorLoad;
+		[FieldOffset(0x48)] public IntPtr editorDraw;
+		[FieldOffset(0x50)] public IntPtr serialize;
+		[FieldOffset(0x58)] public IntPtr staticLoad;
+		[FieldOffset(0x60)] public void** staticVars;
+		[FieldOffset(0x68)] public uint entityClassSize;
+		[FieldOffset(0x6C)] public uint staticClassSize;
+		
+		public override string ToString()
+		{
+			StringBuilder sb = new($"---Object: {name}---\n");
+			sb.AppendLine($"{name}::Update: 0x{(long)update:X}");
+			sb.AppendLine($"{name}::LateUpdate: 0x{(long)lateUpdate:X}");
+			sb.AppendLine($"{name}::StaticUpdate: 0x{(long)staticUpdate:X}");
+			sb.AppendLine($"{name}::Draw: 0x{(long)draw:X}");
+			sb.AppendLine($"{name}::Create: 0x{(long)create:X}");
+			sb.AppendLine($"{name}::StageLoad: 0x{(long)stageLoad:X}");
+			sb.AppendLine($"{name}::EditorLoad: 0x{(long)editorLoad:X}");
+			sb.AppendLine($"{name}::EditorDraw: 0x{(long)editorDraw:X}");
+			sb.AppendLine($"{name}::Serialize: 0x{(long)serialize:X}");
+			sb.AppendLine($"{name}::StaticLoad: 0x{(long)staticLoad:X}");
+			sb.AppendLine($"{name}::sVars: 0x{(long)staticVars:X}");
+			sb.AppendLine($"sizeof({name}): 0x{entityClassSize:X}");
+			sb.AppendLine($"sizeof({name}->sVars): 0x{staticClassSize:X}");
+			return sb.ToString();
+		}
+	}
+	
+	private static List<ObjectRegistration> _registerList = new();
+	public static void RegisterObject(ObjectRegistration obj) => _registerList.Add(obj);
+	
+	// Temporary debug/testing code, not meant to stay of course
+	private static class Debug
+	{
+		// Nothing complex, just print the ObjectRegistration of every base game object
+		public static void dumpObjectInfo()
+		{
+			for (int i = 0; i < *objectRegistrationListCount; i++)
+				Console.WriteLine(objectRegistrationList[i].ToString());
+		}
+		
+		private static string objectName = "";
+		
+		// Basic parameter-less delegate to call Serialize functions with
+		UNMANAGED_FUNCTION_DELEGATE(void, Serialize)
+		
+		// A custom SetEditableVar, with the purpose of printing the information given
+		UNMANAGED_FUNCTION(void, SetEditableVarHook, VariableTypes type, string name, byte classID, int offset)
+		{
+			string varTypeName;
+			switch (type)
+			{
+				case VariableTypes.UInt8:  varTypeName = "byte"; break;
+				case VariableTypes.UInt16: varTypeName = "ushort"; break;
+				case VariableTypes.UInt32: varTypeName = "uint"; break;
+				case VariableTypes.Int8:   varTypeName = "sbyte"; break;
+				case VariableTypes.Int16:  varTypeName = "short"; break;
+				case VariableTypes.Int32:  varTypeName = "int"; break;
+				// nothin for enum, those are a case-by-case thing (and never used in S3K anyways lol)
+				case VariableTypes.Bool:   varTypeName = "bool32"; break;
+				case VariableTypes.String: varTypeName = "RSDKv5.String"; break;
+				case VariableTypes.Float:  varTypeName = "float"; break;
+				case VariableTypes.Color:  varTypeName = "color"; break;
+				case VariableTypes.Vector2: varTypeName = "Vector2"; break;
+				
+				default: varTypeName = type.ToString(); break;
+			}
+			
+			//Console.WriteLine($"static_assert(offsetof({objectName}, {name}) == 0x{offset:X});");
+			Console.WriteLine($"  [FieldOffset(0x{offset:X})] public {varTypeName} {name};");
+		}
+		
+		// A function that prints variable offsets obtained from calling each object's Serialize
+		public static void dumpObjectOffsets()
+		{
+			// Address of where SetEditableVar is within RSDKTable
+			var pSetEditableVar = &((long*)RSDKTable)[6];
+			
+			// First, back up the original SetEditableVar pointer
+			var backup = *pSetEditableVar;
+			
+			// Now, let's overwrite it with our own custom version
+			*pSetEditableVar = _fpSetEditableVarHook;
+			
+			// Make a dummy static vars, since each object needs its sVars->classID (even if the value itself doesn't matter)
+			StaticBase dummyStatic;
+			dummyStatic.classID = 1;
+			dummyStatic.active = Active.Always; // don't think this matters but may as well
+			
+			// Get a pointer to it, so we can override each entity's Entity::sVars as we go through them
+			long svars = (long)(&dummyStatic);
+			
+			for (int i = 0; i < *objectRegistrationListCount; i++)
+			{
+				objectName = objectRegistrationList[i].name.Value;
+				Console.WriteLine($"Doing entity {objectRegistrationList[i].name}...");
+				
+				// Back up the original sVars pointer..
+				// (should be 0 because we're doing this on init, but it doesn't hurt to be safe)
+				var backup2 = *(long*)objectRegistrationList[i].staticVars;
+				
+				// Then, replace it with our own (so when the object tries to do sVars->classID, the game won't crash)
+				*(long*)objectRegistrationList[i].staticVars = svars;
+				
+				//Console.WriteLine($"static_assert(sizeof({objectName}) == 0x{objectRegistrationList[i].entityClassSize:X});");
+				//Console.WriteLine($"static_assert(sizeof({objectName}::Static) == 0x{objectRegistrationList[i].staticClassSize:X});");
+				
+				// Now, if the object has any variables to print, let's print 'em out
+				if (objectRegistrationList[i].serialize != IntPtr.Zero)
+					CREATE_UNMANAGED_FUNCTION_PTR(Serialize, objectRegistrationList[i].serialize)();
+				
+				// Lastly, just restore the object's original sVars pointer
+				*(long*)objectRegistrationList[i].staticVars = backup2;
+				
+				Console.WriteLine();
+			}
+			
+			// Now, restore the original SetEditableVar function
+			*pSetEditableVar = backup;
+		}
+	}
+	
+	private static bool _registeredObjects = false;
+	
+	[LibraryUpdate]
+	public void Update()
+	{
+		if (_registeredObjects) return;
+		
+		_registeredObjects = true;
+		
+		// Debug.dumpObjectInfo();
+		// Debug.dumpObjectOffsets();
+		
+		// We need to do this *after* the base game objects are set up, which is why we do it frame 1 instead of in Init
+		foreach (var entry in _registerList)
+		{
+			if (*objectRegistrationListCount >= 0x400) break;
+			
+			// If the RSDK function table exists frame 1, that means we're in RSDKv5U-Origins
+			if (RSDKTable != null) // So, let's register our objects directly
+			{
+				RSDKTable->RegisterObject(
+					entry.staticVars,
+					entry.name.Value,
+					entry.entityClassSize,
+					entry.staticClassSize,
+					entry.update,
+					entry.lateUpdate,
+					entry.staticUpdate,
+					entry.draw,
+					entry.create,
+					entry.stageLoad,
+					entry.editorLoad,
+					entry.editorDraw,
+					entry.serialize,
+					entry.staticLoad);
+			}
+			else // Alternatively, if we're in normal Origins, then simply add them to the big register table
+				objectRegistrationList[(*objectRegistrationListCount)++] = entry;
+			
+			Console.WriteLine($"Registering object {entry.name}..");
+			Console.WriteLine(entry.ToString());
+		}
+	}
+	
+	[LibraryInitializer]
+	public void Init()
+	{
+		// Yup, only a single scan needed for the entire thing!
+		// (well.. aside from the two state ones that is, but.. still!-)
+		// 2.0.2: 0x1400AD801
+		long sig = ScanSignature("\x44\x8B\x05\x70\x04\x81\x02\x33\xDB\x45\x85\xC0\x0F\x84", "xxx????xxxxxxx");
+		//Console.WriteLine($"sig=0x{sig:X}");
+		
+		// 2.0.2: 0x1428BDC78
+		objectRegistrationListCount = (int*)(Memory.ReadEffectiveAddress(sig));
+		//Console.WriteLine($"objectRegistrationListCount=0x{(long)objectRegistrationListCount:X}");
+		
+		// 2.0.2: 0x142E701D0
+		objectRegistrationList = (ObjectRegistration*)(Memory.ReadEffectiveAddress(sig + 0x17));
+		//Console.WriteLine($"objectRegistrationList=0x{(long)objectRegistrationList:X}");
+		
+		// Officially, the engine info struct might just have a `ObjectRegistration objects[0x400]` at the end of it, but.. for the sake of simplicity, let's keep the two separate here
+		// 2.0.2: 0x142E70150
+		engineInfo = (EngineInfo*)((long)objectRegistrationList - 0x80);
+		//Console.WriteLine($"engineInfo=0x{(long)engineInfo:X}");
+	}
+}
+
+
+Library "RSDKv5Helpers" by "Iave" 
+{
+	#import "RSDKv5"
+	
+	#define REGISTER_OBJECT(obj) \
+		fixed (obj.Static** pSvars = &obj.sVars) \
+			RegisterObject(new ObjectRegistration \
+			{ \
+				staticVars = (void**)pSvars, \
+				entityClassSize = (uint)Marshal.SizeOf(typeof(obj)), \
+				staticClassSize = (uint)Marshal.SizeOf(typeof(obj.Static)), \
+				name = typeof(obj).Name, \
+				update = Managed.GetFunctionPtr<Action>(obj._Update), \
+				lateUpdate = Managed.GetFunctionPtr<Action>(obj._LateUpdate), \
+				staticUpdate = Managed.GetFunctionPtr<Action>(obj.StaticUpdate), \
+				draw = Managed.GetFunctionPtr<Action>(obj._Draw), \
+				create = Managed.GetFunctionPtr<Managed.TTakesVoidPtr>(obj._Create), \
+				stageLoad = Managed.GetFunctionPtr<Action>(obj.StageLoad), \
+				serialize = Managed.GetFunctionPtr<Action>(obj.Serialize), \
+				staticLoad = Managed.GetFunctionPtr<Managed.TTakesVoidPtr>(obj.StaticLoad), \
+			});
+	
+	/*
+	// Not like these matter here, so..
+	editorLoad = Managed.GetFunctionPtr<Action>(obj.EditorLoad), \
+	editorDraw = Managed.GetFunctionPtr<Action>(obj._EditorDraw), \
+	*/
+	
+	#define DECLARE_OBJECT(obj) \
+		public static Static* sVars = null; \
+		public new static void StaticLoad(void* data) => *(Static*)data = new(); \
+		public static void _Update() => ((obj*)&sceneInfo->entity)->Update(); \
+		public static void _LateUpdate() => ((obj*)&sceneInfo->entity)->LateUpdate(); \
+		public static void _Draw() => ((obj*)&sceneInfo->entity)->Draw(); \
+		public static void _Create(void* data) => ((obj*)&sceneInfo->entity)->Create(data);
+	
+	#define RSDK_ENTITY \
+		[FieldOffset(0)]  private void* vfTable; \
+		[FieldOffset(8)]  public Vector2 position; \
+		[FieldOffset(16)] public Vector2 scale; \
+		[FieldOffset(24)] public Vector2 velocity; \
+		[FieldOffset(32)] public Vector2 updateRange; \
+		[FieldOffset(40)] public int angle; \
+		[FieldOffset(44)] public int alpha; \
+		[FieldOffset(48)] public int rotation; \
+		[FieldOffset(52)] public int groundVel; \
+		[FieldOffset(56)] public int zdepth; \
+		[FieldOffset(60)] public ushort group; \
+		[FieldOffset(62)] public ushort classID; \
+		[FieldOffset(64)] public bool32 inRange; \
+		[FieldOffset(68)] public bool32 isPermanent; \
+		[FieldOffset(72)] public TileCollisionMode tileCollisions; \
+		[FieldOffset(76)] public bool32 interaction; \
+		[FieldOffset(80)] public bool32 onGround; \
+		[FieldOffset(84)] public Active active; \
+		[FieldOffset(85)] public byte filter; \
+		[FieldOffset(86)] public FlipFlags direction; \
+		[FieldOffset(87)] public byte drawGroup; \
+		[FieldOffset(88)] public byte collisionLayers; \
+		[FieldOffset(89)] public byte collisionPlane; \
+		[FieldOffset(90)] public CollisionMode collisionMode; \
+		[FieldOffset(91)] public DrawFX drawFX; \
+		[FieldOffset(92)] public InkEffect inkEffect; \
+		[FieldOffset(93)] public bool visible; \
+		[FieldOffset(94)] public byte onScreen;
+	
+	#define TO_FIXED(x) ((x) << 16)
+	#define FROM_FIXED(x) ((x) >> 16)
+	
+	#define INT_TO_VOID(x) ((void*)(x))
+	#define VOID_TO_INT(x) ((int)(x))
+}
+
