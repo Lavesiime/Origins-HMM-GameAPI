@@ -2589,20 +2589,16 @@ Library "RSDKv5" by "Lave sIime"
 		// (well.. aside from the two state ones that is, but.. still!-)
 		// 2.0.2: 0x1400AD801
 		long sig = ScanSignature("\x44\x8B\x05\x70\x04\x81\x02\x33\xDB\x45\x85\xC0\x0F\x84", "xxx????xxxxxxx");
-		//Console.WriteLine($"sig=0x{sig:X}");
 		
 		// 2.0.2: 0x1428BDC78
 		objectRegistrationListCount = (int*)(Memory.ReadEffectiveAddress(sig));
-		//Console.WriteLine($"objectRegistrationListCount=0x{(long)objectRegistrationListCount:X}");
 		
 		// 2.0.2: 0x142E701D0
 		objectRegistrationList = (ObjectRegistration*)(Memory.ReadEffectiveAddress(sig + 0x17));
-		//Console.WriteLine($"objectRegistrationList=0x{(long)objectRegistrationList:X}");
 		
 		// Officially, the engine info struct might just have a `ObjectRegistration objects[0x400]` at the end of it, but.. for the sake of simplicity, let's keep the two separate here
 		// 2.0.2: 0x142E70150
 		engineInfo = (EngineInfo*)((long)objectRegistrationList - 0x80);
-		//Console.WriteLine($"engineInfo=0x{(long)engineInfo:X}");
 	}
 }
 
@@ -2670,8 +2666,14 @@ Library "RSDKv5Helpers" by "Iave"
 		[FieldOffset(90)] public CollisionMode collisionMode; \
 		[FieldOffset(91)] public DrawFX drawFX; \
 		[FieldOffset(92)] public InkEffect inkEffect; \
-		[FieldOffset(93)] public bool visible; \
-		[FieldOffset(94)] public byte onScreen;
+		[FieldOffset(93)] public byte _visible; \
+		[FieldOffset(94)] public byte onScreen; \
+		\
+		public bool visible \
+		{ \
+			get => _visible != 0; \
+			set => _visible = (byte)(value ? 1 : 0); \
+		}
 	
 	#define TO_FIXED(x) ((x) << 16)
 	#define FROM_FIXED(x) ((x) >> 16)

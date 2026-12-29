@@ -99,6 +99,43 @@ Library "Sonic3ku_Player" by "Lave sIime"
 			return (player->classID == sVars->classID) ? player : null;
 		}
 		
+		public enum Animation : ushort
+		{
+			Idle,
+			Bored1,
+			Bored2,
+			LookUp,
+			Crouch,
+			Walk,
+			WalkAngled,
+			Fall,
+			FallAngled,
+			Jog,
+			JogAngled,
+			Run,
+			RunAngled,
+			Dash,
+			DashAngled,
+			Jump,
+			SpringTwirl,
+			SpringDiagonal,
+			Skid,
+			SkidTurn,
+			Spindash,
+			Push,
+			Hurt,
+			Die,
+			Drown,
+			Balance1,
+			Balance2,
+			Tremble,
+			SpringCS,
+			StandCS,
+			Fan,
+			Victory,
+			// ..todo, finish
+		}
+		
 		public enum Shield : byte
 		{
 			None,
