@@ -68,6 +68,14 @@ The [Examples](./Examples/) folder contains a several sample codes that demonstr
 ## Credits
 
 - [The RSDKModding Team](https://github.com/RSDKModding) - The original GameAPI this project is based upon.
-- [Jd](https://github.com/Jdaslepre) - The original inspiration for this, from their own [RSDKv5-Projections](https://github.com/Jdaslepre/RSDKv5-Projections) C# bindings.
+- [Jd](https://github.com/Jdaslepre) - The original foundation for this, from their own [RSDKv5-Projections](https://github.com/Jdaslepre/RSDKv5-Projections) C# bindings.
+  - While the majority of the code was rewritten, the library's `StateMachine` and `Entity.GetEntities` are based on their original implementation.
+
+<!-- 
+# Sonic 3 & Knuckles Mappings
+
+should this go in the Sonic3ku folder? Not sure where a good spot to mention it here is..
 
 Along with the general RSDKv5 engine bindings, some object classes are defined inside the "Sonic3ku" folder. Each object's filename matches its internal object name, where the library name for that object is the same name with "Sonic3ku_" prefixed (ie `Sonic3ku_Player` for the `Player` object).
+
+-->
