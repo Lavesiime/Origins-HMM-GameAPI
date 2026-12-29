@@ -1261,7 +1261,7 @@ Library "RSDKv5" by "Lave sIime"
 		[FieldOffset(0x12)] public ushort timer;
 		[FieldOffset(0x14)] public ushort frameDuration;
 		[FieldOffset(0x16)] public ushort frameCount;
-		[FieldOffset(0x18)] public sbyte loopIndex;
+		[FieldOffset(0x18)] public byte loopIndex;
 		[FieldOffset(0x19)] public RotationStyle rotationStyle;
 
 		public void SetAnimation(SpriteAnimation spriteAni, ushort listID, bool32 forceApply = default, int frameID = 0)
