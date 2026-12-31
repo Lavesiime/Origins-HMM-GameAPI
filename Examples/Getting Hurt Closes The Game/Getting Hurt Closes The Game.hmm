@@ -1,0 +1,21 @@
+Code "Getting Hurt Closes The Game" by "Lave sIime" does "Don't get hurt, or else.."
+//
+	#import "Sonic3ku_Player"
+//
+{
+	// Get player 1..
+	var player = Player.GetPlayer();
+	if (player != null)
+	{
+		// If we're hurt..
+		if (player->state == Player.State_Hurt)
+		{
+			// And you're in control, not just in a cutscene..
+			if (player->stateInput == Player.Input_Gamepad)
+			{
+				// Then it's time to close the game, sorry..
+				System.Environment.Exit(0);
+			}
+		}
+	}
+}

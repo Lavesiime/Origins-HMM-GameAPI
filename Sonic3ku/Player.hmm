@@ -88,6 +88,8 @@ Library "Sonic3ku_Player" by "Lave sIime"
 		
 		public static void* Action_SuperDash = (void*)0x1401DE990;
 		
+		public static void* Input_Gamepad = (void*)0x1401E42A0;
+		
 		public static Player* GetPlayer(ushort index = 0)
 		{
 			if (sVars == null)
