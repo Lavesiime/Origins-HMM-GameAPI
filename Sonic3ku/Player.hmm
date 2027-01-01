@@ -35,22 +35,21 @@ Library "Sonic3ku_Player" by "Lave sIime"
 		[FieldOffset(0x138)] public Animator animator;
 		[FieldOffset(0x160)] public Animator tailAnimator;
 		
+		[FieldOffset(0x190)] public SpriteAnimation aniFrames;
+		[FieldOffset(0x192)] public SpriteAnimation tailFrames;
+		
+		[FieldOffset(0x1A8)] public int characterID;
 		[FieldOffset(0x1AC)] public int timer;
 		
 		[FieldOffset(0x1C4)] public int invincible;
 		
 		[FieldOffset(0x1F4)] public int superState;
 		
-		[FieldOffset(0x190)] public SpriteAnimation aniFrames;
-		[FieldOffset(0x192)] public SpriteAnimation tailFrames;
-		
-		[FieldOffset(0x1A8)] public int characterID;
+		[FieldOffset(0x290)] public StateMachineCPP stateInput;
 		
 		[FieldOffset(0x2A0)] public byte controllerID;
 		
 		[FieldOffset(0x2AC)] public bool32 down;
-		
-		[FieldOffset(0x290)] public StateMachineCPP stateInput;
 		
 		[FieldOffset(0x2B8)] public bool32 jumpPress;
 		[FieldOffset(0x2BC)] public bool32 jumpHold;
