@@ -43,6 +43,8 @@ Library "Sonic3ku_Player" by "Lave sIime"
 		
 		[FieldOffset(0x1C4)] public int invincible;
 		
+		[FieldOffset(0x1E4)] public bool32 invertGravity;
+		
 		[FieldOffset(0x1F4)] public int superState;
 		
 		[FieldOffset(0x290)] public StateMachineCPP stateInput;
@@ -134,7 +136,87 @@ Library "Sonic3ku_Player" by "Lave sIime"
 			StandCS,
 			Fan,
 			Victory,
-			// ..todo, finish
+			OuttaHere,
+			HangGimmick,
+			HangBackwards,
+			HangPlayer,
+			HangMove,
+			PoleSwingV,
+			PoleSwingH,
+			ShaftSwing,
+			Turntable,
+			Twister,
+			SpiralRun,
+			Stick,
+			PulleyHold,
+			ShimmyIdle,
+			ShimmyMove,
+			Bubble,
+			Breathe,
+			Ride,
+			Cling,
+			Bungee,
+			TwistRun,
+			Flume,
+			SlopeSlode,
+			Transform,
+			SpringCSRev,
+			HangTwirl,
+			Continue,
+			ContinueUp,
+			CylinderWalkOuter,
+			CylinderWalkInner,
+			RappelBarSwing,
+			RappelDown,
+			HorizontalBarHang,
+			BarrelUp,
+			BarrelMidUp,
+			BarrelMid,
+			BarrelMidDown,
+			BarrelDown,
+			
+			// Character-specific animations
+			
+			// Sonic
+			Dropdash = 70,
+			Whistle = 71,
+			HalfCylinderSkate = 72,
+			SpinHandle = 73,
+			Climbing = 74,
+			Peelout = 75,
+			PeeloutAngled = 76,
+			
+			// Tails
+			RappelDownLegBent = 70,
+			DashAngled1 = 71,
+			DashAngled2 = 72,
+			DashVertical = 73,
+			CylinderSpin = 74,
+			Fly = 75,
+			FlyTired = 76,
+			FlyLift = 77,
+			FlyLiftDown = 78,
+			FlyLiftTired = 79,
+			Swim = 80,
+			SwimTired = 81,
+			SwimLift = 82,
+			// not putting anything for "New Animation 83", sorry :p
+			
+			// Knuckles
+			LedgePullUp = 70,
+			Glide = 71,
+			GlideDrop = 72,
+			GlideLand = 73,
+			GlideSlide = 74,
+			ClimbIdle = 75,
+			ClimbUp = 76,
+			ClimbDown = 77,
+			
+			// Amy
+			HammerJump = 70,
+			HammerDash = 71,
+			HammerThrow = 72,
+			Hammer = 73,
 		}
 		
 		public enum Shield : byte

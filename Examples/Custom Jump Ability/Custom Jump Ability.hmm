@@ -1,33 +1,35 @@
-Code "Custom Jump Ability" by "Lave sIime" does "Adds a basic custom jump ability that performs a double jump."
-//
-	using System.Runtime.InteropServices;
+Patch "Custom Jump Ability" by "Lave sIime" does "Replaces Sonic's jump ability with a custom double jump."
+{
+	#import "Sonic3ku_Game"
 	#import "Sonic3ku_Player"
 	#include "RSDKv5Helpers" noemit
 	
-	private static void Custom_DblJumpAbility(void* player)
+	using System.Runtime.InteropServices;
+	
+	// First, declare our custom function
+	private static void Custom_DblJumpAbility(void* entity)
 	{
-		var p = (Player*)player;
+		var player = (Player*)entity;
 		
-		// We've already used our ability in the air, you don't get to use it again!
-		if (p->jumpAbilityState != 1)
-			return;
-		
-		if (p->jumpPress)
+		if (player->jumpPress && player->jumpAbilityState == 1)
 		{
 			// Reset our y velocity to send us upwards
-			p->velocity.y = -0x80000;
+			player->velocity.y = -5.5f;
 			
-			// Play a sound effect..
+			// If we're in reverse gravity, let's flip that y velocity!
+			if (GlobalVariables.Get()->gravityDirection == CollisionMode.Roof || player->invertGravity)
+				player->velocity.y = -player->velocity.y;
+			
+			// Enter the spring jump animation, and play a lil sound effect
+			player->animator.SetAnimation(player->aniFrames, Player.Animation.SpringDiagonal, true, 0);
 			Player.sVars->sfxPeelRelease.Play();
 			
-			// ..And set the ability flag
 			// Now that we've used our ability, we shouldn't be able to use it again until we land on the ground
-			p->jumpAbilityState = 0;
+			player->jumpAbilityState = 0;
 		}
 	}
-//
-{
-	var player = Player.GetPlayer();
-	if (player != null)
-		player->stateAbility.Set(Custom_DblJumpAbility);
+	
+	// Replace Sonic's jump ability with our custom function
+	StateMachineCPP.Redirect(Player.Action_DblJumpSonic, Custom_DblJumpAbility);
 }
+

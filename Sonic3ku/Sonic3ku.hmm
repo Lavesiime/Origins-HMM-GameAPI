@@ -40,6 +40,12 @@ Library "Sonic3ku_Game" by "Lave sIime"
 		[FieldOffset(0x4C34A0)]
 		public int playerSpriteStyle; // TODO: make this an enum
 
+		[FieldOffset(0x4C34A8)]
+		public TileCollisionMode tileCollisionDirection;
+
+		[FieldOffset(0x4C34AC)]
+		public CollisionMode gravityDirection;
+
 		[FieldOffset(0x4C350C)]
 		private bool hasPlusDLC;
 

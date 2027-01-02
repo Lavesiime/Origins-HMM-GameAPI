@@ -368,12 +368,8 @@ Library "RSDKv5" by "Lave sIime"
 		// (three bytes of padding?)
 		[FieldOffset(0x0F)] public Priority priority;
 		
-		// TODO: Use signature scans instead of hardcoded addresses
-		// And.. maybe set up some hook system here too, to allow hooking into states
-		// ie StateMachineCPP.Hook(Player.State_Spindash, MyClass.SpindashHook, HookBehavior.Replace)
-		
-		/* 0x1400AD920 */
-		private static long _sigSetState = 0x1400AD920; // ScanSignature("idk", "xxx");
+		// 2.0.2: 0x1400AD920
+		private static long _sigSetState = ScanSignature("\x0F\xB6\x41\x0F\x44\x3A\xC0", "xxxxxxx");
 		FUNCTION_PTR(bool32, fpSetState, _sigSetState, StateMachineCPP* state, void* func, Priority priority)
 		
 		public bool32 Set(void* state, Priority priority = Priority.None)
@@ -385,8 +381,10 @@ Library "RSDKv5" by "Lave sIime"
 		// Along with passing base game void* pointers into there, we can also pass our own custom C# states!
 		public bool32 Set(Managed.TTakesVoidPtr state, Priority priority = Priority.None) => Set((void*)Managed.GetFunctionPtr(state), priority);
 		
-		// Be careful, v5u-Origins overwrites this so instead of scanning for the function itself, let's get the sig of a place that calls it and use Memory.ReadCall
-		private static long _sigRunState = 0x1400AD8F0; // 8B 41 08 4C 8B C1 85 C0 sig
+		// Current state: 142E8C1D0
+		
+		// 2.0.2: 0x1400AD8F0
+		private static long _sigRunState = Memory.ReadJump(ScanSignature("\xC3\x48\x8D\x4A\x60\xE9", "xxxxxx") + 5);
 		FUNCTION_PTR(bool32, fpRunState, _sigRunState, StateMachineCPP* state, void* entity)
 		
 		public void Run(ref Entity entity) { fixed (Entity* ent = &entity) Run(ent); }
@@ -400,6 +398,103 @@ Library "RSDKv5" by "Lave sIime"
 		public bool Matches(void* other) => state == other;
 		public bool Matches(long other) => Matches((void*)other);
 		public bool Matches(Managed.TTakesVoidPtr other) => Matches((void*)Managed.GetFunctionPtr(other));
+		
+		// Now, some extra modding goodies!
+		// First up, let's allow redirecting states
+		// These allow replacing a state in its entirety
+		
+		// A dictionary, mapping each state to its replacement (if any)
+		private static Dictionary<long, long> _redirectedStates = new();
+		
+		// The format for Redirect:
+		// - "state":       The state meant to be replaced (ie, Player.Action_DblJumpTails to replace Tails's flight)
+		// - "replacement": The function to replace it with (generally your own function)
+		
+		public static void Redirect(long state, long replacement)
+		{
+			installHook();
+			
+			if (state > 0)
+				_redirectedStates[state] = replacement;
+		}
+		
+		public static void Redirect(void* state, long replacement) => Redirect((long)state, replacement);
+		public static void Redirect(long state, void* replacement) => Redirect(state, (long)replacement);
+		
+		public static void Redirect(void* state, void* replacement) => Redirect((long)state, (long)replacement);
+		
+		public static void Redirect(long state, Managed.TTakesVoidPtr replacement) => Redirect(state, (void*)Managed.GetFunctionPtr(replacement));
+		public static void Redirect(void* state, Managed.TTakesVoidPtr replacement) => Redirect((long)state, (void*)Managed.GetFunctionPtr(replacement));
+		
+		UNMANAGED_FUNCTION(long, SetStateHook, long in_state)
+		{
+			 if (_redirectedStates.TryGetValue(in_state, out long replacement))
+				return replacement;
+			return in_state;
+		}
+		
+		private static bool _initialisedHook = false;
+		private static void installHook()
+		{
+			if (_initialisedHook) return;
+			
+			// Inputs (see relevant FUNCTION_PTR):
+			// - rcx: StateMachineCPP* state
+			// - rdx: void* function
+			// - r8d: Priority priority
+			WriteAsmHook
+			(
+				$@"
+					; return if current state priority is higher than new state priority
+					movzx eax, byte ptr [rcx + 0x0F]
+					cmp r8b, al
+					jb return
+					
+					; return if current state priority is locked 
+					cmp al, -01
+					je return
+					
+					; if we made it here, then let's go ahead and set the state
+					
+					; first set priority
+					mov [rcx + 0x0F], r8b
+					
+					; then, reset the state timer
+					xor r8d, r8d
+					mov [rcx + 0x08], r8d
+					
+					; now, save the state address
+					push rcx
+					
+					; jump to our custom function, see if we have any redirections for the state
+					mov rcx, rdx
+					mov  rax, {GET_UNMANAGED_FUNCTION_PTR(SetStateHook)}
+					call rax
+					
+					; retrieve the state address
+					pop rcx
+					
+					; set the state function, and return true
+					mov [rcx], rax
+					mov al, 01
+					ret
+					
+				return:
+					; we didn't set the state, so let's just return false and go home..
+					xor al, al
+					ret
+				",
+				_sigSetState,
+				HookBehavior.Replace
+			);
+			
+			_initialisedHook = true;
+		}
+		
+		// TODO: The next modding goodie.. hooks, instead of complete redirections
+		// - format: StateMachineCPP.Hook(Player.State_Fly, MyClass.State_Fly_Hook, HookBehavior.After)
+		//    Hooks are before/after a state (so multiple mods can hook onto the same function)
+		//    If we get HookBehavior.Replace, then just Redirect?
 		
 		public static bool operator ==(StateMachineCPP left, void* right) =>  left.Matches(right);
 		public static bool operator !=(StateMachineCPP left, void* right) => !left.Matches(right);

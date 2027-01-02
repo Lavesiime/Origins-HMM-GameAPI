@@ -47,7 +47,6 @@ Library "Sonic3ku_Camera" by "Lave sIime"
 		{
 			[FieldOffset(0x00)] public ushort classID;
 			[FieldOffset(0x02)] public Active active;
-			
 		}
 	}
 }
